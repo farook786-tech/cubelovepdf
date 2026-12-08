@@ -9,6 +9,11 @@ class Settings(BaseSettings):
     MAX_FILE_SIZE_MB: int = 100
     FILE_RETENTION_DAYS: int = 5
     DATA_DIR: Path = Path("./data")
+    MODELS_DIR: Path = Path("./models")
+
+    UPSCALE_MAX_INPUT_PIXELS: int = 25_000_000
+    UPSCALE_MAX_OUTPUT_PIXELS: int = 100_000_000
+    UPSCALE_MAX_FILES: int = 10
 
     CELERY_BROKER_URL: str = "redis://localhost:6379/0"
     VALKEY_URL: str = "redis://localhost:6379/0"

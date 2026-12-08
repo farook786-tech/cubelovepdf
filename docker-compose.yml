@@ -17,7 +17,8 @@ services:
 
   api:
     build:
-      context: ./backend
+      context: .
+      dockerfile: backend/Dockerfile
     env_file:
       - .env
     volumes:
@@ -40,7 +41,8 @@ services:
 
   worker:
     build:
-      context: ./backend
+      context: .
+      dockerfile: backend/Dockerfile
     command: celery -A app.workers.celery_app worker --loglevel=warning --concurrency=4
     env_file:
       - .env
@@ -64,7 +66,8 @@ services:
 
   beat:
     build:
-      context: ./backend
+      context: .
+      dockerfile: backend/Dockerfile
     command: celery -A app.workers.celery_app beat --loglevel=warning
     env_file:
       - .env

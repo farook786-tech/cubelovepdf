@@ -1,0 +1,1769 @@
+
+pytorch
+2.15.0+cpu:ÆÝ
+³
+input
+body.0.weight
+body.0.biasconv2dnode_conv2d"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+)
+conv2d
+val_5prelu
+node_prelu"PRelu
+·
+prelu
+body.2.weight
+body.2.biasconv2d_1node_conv2d_1"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+/
+conv2d_1
+val_6prelu_1node_prelu_1"PRelu
+¹
+prelu_1
+body.4.weight
+body.4.biasconv2d_2node_conv2d_2"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+/
+conv2d_2
+val_7prelu_2node_prelu_2"PRelu
+¹
+prelu_2
+body.6.weight
+body.6.biasconv2d_3node_conv2d_3"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+/
+conv2d_3
+val_8prelu_3node_prelu_3"PRelu
+¹
+prelu_3
+body.8.weight
+body.8.biasconv2d_4node_conv2d_4"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+/
+conv2d_4
+val_9prelu_4node_prelu_4"PRelu
+»
+prelu_4
+body.10.weight
+body.10.biasconv2d_5node_conv2d_5"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+0
+conv2d_5
+val_10prelu_5node_prelu_5"PRelu
+»
+prelu_5
+body.12.weight
+body.12.biasconv2d_6node_conv2d_6"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+0
+conv2d_6
+val_11prelu_6node_prelu_6"PRelu
+»
+prelu_6
+body.14.weight
+body.14.biasconv2d_7node_conv2d_7"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+0
+conv2d_7
+val_12prelu_7node_prelu_7"PRelu
+»
+prelu_7
+body.16.weight
+body.16.biasconv2d_8node_conv2d_8"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+0
+conv2d_8
+val_13prelu_8node_prelu_8"PRelu
+»
+prelu_8
+body.18.weight
+body.18.biasconv2d_9node_conv2d_9"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+0
+conv2d_9
+val_14prelu_9node_prelu_9"PRelu
+½
+prelu_9
+body.20.weight
+body.20.bias	conv2d_10node_conv2d_10"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+3
+	conv2d_10
+val_15prelu_10node_prelu_10"PRelu
+¾
+prelu_10
+body.22.weight
+body.22.bias	conv2d_11node_conv2d_11"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+3
+	conv2d_11
+val_16prelu_11node_prelu_11"PRelu
+¾
+prelu_11
+body.24.weight
+body.24.bias	conv2d_12node_conv2d_12"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+3
+	conv2d_12
+val_17prelu_12node_prelu_12"PRelu
+¾
+prelu_12
+body.26.weight
+body.26.bias	conv2d_13node_conv2d_13"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+3
+	conv2d_13
+val_18prelu_13node_prelu_13"PRelu
+¾
+prelu_13
+body.28.weight
+body.28.bias	conv2d_14node_conv2d_14"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+3
+	conv2d_14
+val_19prelu_14node_prelu_14"PRelu
+¾
+prelu_14
+body.30.weight
+body.30.bias	conv2d_15node_conv2d_15"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+3
+	conv2d_15
+val_20prelu_15node_prelu_15"PRelu
+¾
+prelu_15
+body.32.weight
+body.32.bias	conv2d_16node_conv2d_16"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+3
+	conv2d_16
+val_21prelu_16node_prelu_16"PRelu
+¾
+prelu_16
+body.34.weight
+body.34.bias	conv2d_17node_conv2d_17"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+3
+	conv2d_17
+val_22prelu_17node_prelu_17"PRelu
+¾
+prelu_17
+body.36.weight
+body.36.bias	conv2d_18node_conv2d_18"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+3
+	conv2d_18
+val_23prelu_18node_prelu_18"PRelu
+¾
+prelu_18
+body.38.weight
+body.38.bias	conv2d_19node_conv2d_19"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+3
+	conv2d_19
+val_24prelu_19node_prelu_19"PRelu
+¾
+prelu_19
+body.40.weight
+body.40.bias	conv2d_20node_conv2d_20"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+3
+	conv2d_20
+val_25prelu_20node_prelu_20"PRelu
+¾
+prelu_20
+body.42.weight
+body.42.bias	conv2d_21node_conv2d_21"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+3
+	conv2d_21
+val_26prelu_21node_prelu_21"PRelu
+¾
+prelu_21
+body.44.weight
+body.44.bias	conv2d_22node_conv2d_22"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+3
+	conv2d_22
+val_27prelu_22node_prelu_22"PRelu
+¾
+prelu_22
+body.46.weight
+body.46.bias	conv2d_23node_conv2d_23"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+3
+	conv2d_23
+val_28prelu_23node_prelu_23"PRelu
+¾
+prelu_23
+body.48.weight
+body.48.bias	conv2d_24node_conv2d_24"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+3
+	conv2d_24
+val_29prelu_24node_prelu_24"PRelu
+¾
+prelu_24
+body.50.weight
+body.50.bias	conv2d_25node_conv2d_25"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+3
+	conv2d_25
+val_30prelu_25node_prelu_25"PRelu
+¾
+prelu_25
+body.52.weight
+body.52.bias	conv2d_26node_conv2d_26"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+3
+	conv2d_26
+val_31prelu_26node_prelu_26"PRelu
+¾
+prelu_26
+body.54.weight
+body.54.bias	conv2d_27node_conv2d_27"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+3
+	conv2d_27
+val_32prelu_27node_prelu_27"PRelu
+¾
+prelu_27
+body.56.weight
+body.56.bias	conv2d_28node_conv2d_28"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+3
+	conv2d_28
+val_33prelu_28node_prelu_28"PRelu
+¾
+prelu_28
+body.58.weight
+body.58.bias	conv2d_29node_conv2d_29"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+3
+	conv2d_29
+val_34prelu_29node_prelu_29"PRelu
+¾
+prelu_29
+body.60.weight
+body.60.bias	conv2d_30node_conv2d_30"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+3
+	conv2d_30
+val_35prelu_30node_prelu_30"PRelu
+¾
+prelu_30
+body.62.weight
+body.62.bias	conv2d_31node_conv2d_31"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+3
+	conv2d_31
+val_36prelu_31node_prelu_31"PRelu
+¾
+prelu_31
+body.64.weight
+body.64.bias	conv2d_32node_conv2d_32"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+3
+	conv2d_32
+val_37prelu_32node_prelu_32"PRelu
+¾
+prelu_32
+body.66.weight
+body.66.bias	conv2d_33node_conv2d_33"Conv*
+kernel_shape@@ *
+group *
+auto_pad"NOTSET *
+	dilations@@ *
+strides@@ *
+pads@@@@ 
+^
+	conv2d_33pixel_shufflenode_pixel_shuffle"DepthToSpace*
+	blocksize *
+mode"CRD 
+õ
+input
+ 
+val_38upsample_nearest2dnode_upsample_nearest2d"Resize*
+mode"nearest *
+cubic_coeff_a  @¿ */
+coordinate_transformation_mode"
+asymmetric *
+exclude_outside  *
+nearest_mode"floor *
+extrapolation_value     
+:
+pixel_shuffle
+upsample_nearest2doutputnode_add"Add
+main_graph*[@Bbody.0.biasj*
+locationrealesr-general-x4v3.onnx.dataj
+offset0j
+length256p*]@Bbody.2.biasj*
+locationrealesr-general-x4v3.onnx.dataj
+offset256j
+length256p*]@Bbody.4.biasj*
+locationrealesr-general-x4v3.onnx.dataj
+offset512j
+length256p*]@Bbody.6.biasj*
+locationrealesr-general-x4v3.onnx.dataj
+offset768j
+length256p*^@Bbody.8.biasj*
+locationrealesr-general-x4v3.onnx.dataj
+offset1024j
+length256p*_@Bbody.10.biasj*
+locationrealesr-general-x4v3.onnx.dataj
+offset1280j
+length256p*_@Bbody.12.biasj*
+locationrealesr-general-x4v3.onnx.dataj
+offset1536j
+length256p*_@Bbody.14.biasj*
+locationrealesr-general-x4v3.onnx.dataj
+offset1792j
+length256p*_@Bbody.16.biasj*
+locationrealesr-general-x4v3.onnx.dataj
+offset2048j
+length256p*_@Bbody.18.biasj*
+locationrealesr-general-x4v3.onnx.dataj
+offset2304j
+length256p*_@Bbody.20.biasj*
+locationrealesr-general-x4v3.onnx.dataj
+offset2560j
+length256p*_@Bbody.22.biasj*
+locationrealesr-general-x4v3.onnx.dataj
+offset2816j
+length256p*_@Bbody.24.biasj*
+locationrealesr-general-x4v3.onnx.dataj
+offset3072j
+length256p*_@Bbody.26.biasj*
+locationrealesr-general-x4v3.onnx.dataj
+offset3328j
+length256p*_@Bbody.28.biasj*
+locationrealesr-general-x4v3.onnx.dataj
+offset3584j
+length256p*_@Bbody.30.biasj*
+locationrealesr-general-x4v3.onnx.dataj
+offset3840j
+length256p*_@Bbody.32.biasj*
+locationrealesr-general-x4v3.onnx.dataj
+offset4096j
+length256p*_@Bbody.34.biasj*
+locationrealesr-general-x4v3.onnx.dataj
+offset4352j
+length256p*_@Bbody.36.biasj*
+locationrealesr-general-x4v3.onnx.dataj
+offset4608j
+length256p*_@Bbody.38.biasj*
+locationrealesr-general-x4v3.onnx.dataj
+offset4864j
+length256p*_@Bbody.40.biasj*
+locationrealesr-general-x4v3.onnx.dataj
+offset5120j
+length256p*_@Bbody.42.biasj*
+locationrealesr-general-x4v3.onnx.dataj
+offset5376j
+length256p*_@Bbody.44.biasj*
+locationrealesr-general-x4v3.onnx.dataj
+offset5632j
+length256p*_@Bbody.46.biasj*
+locationrealesr-general-x4v3.onnx.dataj
+offset5888j
+length256p*_@Bbody.48.biasj*
+locationrealesr-general-x4v3.onnx.dataj
+offset6144j
+length256p*_@Bbody.50.biasj*
+locationrealesr-general-x4v3.onnx.dataj
+offset6400j
+length256p*_@Bbody.52.biasj*
+locationrealesr-general-x4v3.onnx.dataj
+offset6656j
+length256p*_@Bbody.54.biasj*
+locationrealesr-general-x4v3.onnx.dataj
+offset6912j
+length256p*_@Bbody.56.biasj*
+locationrealesr-general-x4v3.onnx.dataj
+offset7168j
+length256p*_@Bbody.58.biasj*
+locationrealesr-general-x4v3.onnx.dataj
+offset7424j
+length256p*_@Bbody.60.biasj*
+locationrealesr-general-x4v3.onnx.dataj
+offset7680j
+length256p*_@Bbody.62.biasj*
+locationrealesr-general-x4v3.onnx.dataj
+offset7936j
+length256p*_@Bbody.64.biasj*
+locationrealesr-general-x4v3.onnx.dataj
+offset8192j
+length256p*Õ0Bbody.66.biasJÀ&%o¼E@½€Ì•;\zT;T¦Ó¼hú¼ »[:p£W<øŒ¼€°µ9Ô>O¼r­‚¼¢¿Ç¼pÉ…»À‡i»GÎŽ¼2'¼ê[½4Á¯;9ó3¼@<×»H!¼ h<´Ø <äáš; ªP<È»¼Ìñ«¼DÁ¼àf‚»Æ»(Iµ¼Xoo¼.Ç#½¨ýŸ;€¼º|`Ž¼Ðœ…¼X§ƒ< À•<ªær¼ o:ŒT¼²˜‹¼&2ú¼0ç¤»¦½»Õ¿¼*g@Bbody.0.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset8448j
+length6912p*j@@Bbody.2.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset15360j
+length147456p*k@@Bbody.4.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset162816j
+length147456p*k@@Bbody.6.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset310272j
+length147456p*k@@Bbody.8.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset457728j
+length147456p*l@@Bbody.10.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset605184j
+length147456p*l@@Bbody.12.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset752640j
+length147456p*l@@Bbody.14.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset900096j
+length147456p*m@@Bbody.16.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset1047552j
+length147456p*m@@Bbody.18.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset1195008j
+length147456p*m@@Bbody.20.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset1342464j
+length147456p*m@@Bbody.22.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset1489920j
+length147456p*m@@Bbody.24.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset1637376j
+length147456p*m@@Bbody.26.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset1784832j
+length147456p*m@@Bbody.28.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset1932288j
+length147456p*m@@Bbody.30.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset2079744j
+length147456p*m@@Bbody.32.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset2227200j
+length147456p*m@@Bbody.34.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset2374656j
+length147456p*m@@Bbody.36.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset2522112j
+length147456p*m@@Bbody.38.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset2669568j
+length147456p*m@@Bbody.40.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset2817024j
+length147456p*m@@Bbody.42.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset2964480j
+length147456p*m@@Bbody.44.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset3111936j
+length147456p*m@@Bbody.46.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset3259392j
+length147456p*m@@Bbody.48.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset3406848j
+length147456p*m@@Bbody.50.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset3554304j
+length147456p*m@@Bbody.52.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset3701760j
+length147456p*m@@Bbody.54.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset3849216j
+length147456p*m@@Bbody.56.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset3996672j
+length147456p*m@@Bbody.58.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset4144128j
+length147456p*m@@Bbody.60.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset4291584j
+length147456p*m@@Bbody.62.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset4439040j
+length147456p*m@@Bbody.64.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset4586496j
+length147456p*m0@Bbody.66.weightj*
+locationrealesr-general-x4v3.onnx.dataj
+offset4733952j
+length110592p*a@Bval_5j*
+locationrealesr-general-x4v3.onnx.dataj
+offset4844544j
+length256p*a@Bval_6j*
+locationrealesr-general-x4v3.onnx.dataj
+offset4844800j
+length256p*a@Bval_7j*
+locationrealesr-general-x4v3.onnx.dataj
+offset4845056j
+length256p*a@Bval_8j*
+locationrealesr-general-x4v3.onnx.dataj
+offset4845312j
+length256p*a@Bval_9j*
+locationrealesr-general-x4v3.onnx.dataj
+offset4845568j
+length256p*b@Bval_10j*
+locationrealesr-general-x4v3.onnx.dataj
+offset4845824j
+length256p*b@Bval_11j*
+locationrealesr-general-x4v3.onnx.dataj
+offset4846080j
+length256p*b@Bval_12j*
+locationrealesr-general-x4v3.onnx.dataj
+offset4846336j
+length256p*b@Bval_13j*
+locationrealesr-general-x4v3.onnx.dataj
+offset4846592j
+length256p*b@Bval_14j*
+locationrealesr-general-x4v3.onnx.dataj
+offset4846848j
+length256p*b@Bval_15j*
+locationrealesr-general-x4v3.onnx.dataj
+offset4847104j
+length256p*b@Bval_16j*
+locationrealesr-general-x4v3.onnx.dataj
+offset4847360j
+length256p*b@Bval_17j*
+locationrealesr-general-x4v3.onnx.dataj
+offset4847616j
+length256p*b@Bval_18j*
+locationrealesr-general-x4v3.onnx.dataj
+offset4847872j
+length256p*b@Bval_19j*
+locationrealesr-general-x4v3.onnx.dataj
+offset4848128j
+length256p*b@Bval_20j*
+locationrealesr-general-x4v3.onnx.dataj
+offset4848384j
+length256p*b@Bval_21j*
+locationrealesr-general-x4v3.onnx.dataj
+offset4848640j
+length256p*b@Bval_22j*
+locationrealesr-general-x4v3.onnx.dataj
+offset4848896j
+length256p*b@Bval_23j*
+locationrealesr-general-x4v3.onnx.dataj
+offset4849152j
+length256p*b@Bval_24j*
+locationrealesr-general-x4v3.onnx.dataj
+offset4849408j
+length256p*b@Bval_25j*
+locationrealesr-general-x4v3.onnx.dataj
+offset4849664j
+length256p*b@Bval_26j*
+locationrealesr-general-x4v3.onnx.dataj
+offset4849920j
+length256p*b@Bval_27j*
+locationrealesr-general-x4v3.onnx.dataj
+offset4850176j
+length256p*b@Bval_28j*
+locationrealesr-general-x4v3.onnx.dataj
+offset4850432j
+length256p*b@Bval_29j*
+locationrealesr-general-x4v3.onnx.dataj
+offset4850688j
+length256p*b@Bval_30j*
+locationrealesr-general-x4v3.onnx.dataj
+offset4850944j
+length256p*b@Bval_31j*
+locationrealesr-general-x4v3.onnx.dataj
+offset4851200j
+length256p*b@Bval_32j*
+locationrealesr-general-x4v3.onnx.dataj
+offset4851456j
+length256p*b@Bval_33j*
+locationrealesr-general-x4v3.onnx.dataj
+offset4851712j
+length256p*b@Bval_34j*
+locationrealesr-general-x4v3.onnx.dataj
+offset4851968j
+length256p*b@Bval_35j*
+locationrealesr-general-x4v3.onnx.dataj
+offset4852224j
+length256p*b@Bval_36j*
+locationrealesr-general-x4v3.onnx.dataj
+offset4852480j
+length256p*b@Bval_37j*
+locationrealesr-general-x4v3.onnx.dataj
+offset4852736j
+length256p*Bval_38J  €?  €?  €@  €@ZR
+input!
+
+
+
+height
+width"&
+!pkg.torch.onnx.original_node_namexbY
+output%
+#
+
+
+
+4*height
+	4*width"(
+!pkg.torch.onnx.original_node_nameaddj
+body.0.bias
+
+
+@j
+body.2.bias
+
+
+@j
+body.4.bias
+
+
+@j
+body.6.bias
+
+
+@j
+body.8.bias
+
+
+@j
+body.10.bias
+
+
+@j
+body.12.bias
+
+
+@j
+body.14.bias
+
+
+@j
+body.16.bias
+
+
+@j
+body.18.bias
+
+
+@j
+body.20.bias
+
+
+@j
+body.22.bias
+
+
+@j
+body.24.bias
+
+
+@j
+body.26.bias
+
+
+@j
+body.28.bias
+
+
+@j
+body.30.bias
+
+
+@j
+body.32.bias
+
+
+@j
+body.34.bias
+
+
+@j
+body.36.bias
+
+
+@j
+body.38.bias
+
+
+@j
+body.40.bias
+
+
+@j
+body.42.bias
+
+
+@j
+body.44.bias
+
+
+@j
+body.46.bias
+
+
+@j
+body.48.bias
+
+
+@j
+body.50.bias
+
+
+@j
+body.52.bias
+
+
+@j
+body.54.bias
+
+
+@j
+body.56.bias
+
+
+@j
+body.58.bias
+
+
+@j
+body.60.bias
+
+
+@j
+body.62.bias
+
+
+@j
+body.64.bias
+
+
+@j
+body.66.bias
+
+
+0j'
+body.0.weight
+
+@
+
+
+j'
+body.2.weight
+
+@
+@
+
+j'
+body.4.weight
+
+@
+@
+
+j'
+body.6.weight
+
+@
+@
+
+j'
+body.8.weight
+
+@
+@
+
+j(
+body.10.weight
+
+@
+@
+
+j(
+body.12.weight
+
+@
+@
+
+j(
+body.14.weight
+
+@
+@
+
+j(
+body.16.weight
+
+@
+@
+
+j(
+body.18.weight
+
+@
+@
+
+j(
+body.20.weight
+
+@
+@
+
+j(
+body.22.weight
+
+@
+@
+
+j(
+body.24.weight
+
+@
+@
+
+j(
+body.26.weight
+
+@
+@
+
+j(
+body.28.weight
+
+@
+@
+
+j(
+body.30.weight
+
+@
+@
+
+j(
+body.32.weight
+
+@
+@
+
+j(
+body.34.weight
+
+@
+@
+
+j(
+body.36.weight
+
+@
+@
+
+j(
+body.38.weight
+
+@
+@
+
+j(
+body.40.weight
+
+@
+@
+
+j(
+body.42.weight
+
+@
+@
+
+j(
+body.44.weight
+
+@
+@
+
+j(
+body.46.weight
+
+@
+@
+
+j(
+body.48.weight
+
+@
+@
+
+j(
+body.50.weight
+
+@
+@
+
+j(
+body.52.weight
+
+@
+@
+
+j(
+body.54.weight
+
+@
+@
+
+j(
+body.56.weight
+
+@
+@
+
+j(
+body.58.weight
+
+@
+@
+
+j(
+body.60.weight
+
+@
+@
+
+j(
+body.62.weight
+
+@
+@
+
+j(
+body.64.weight
+
+@
+@
+
+j(
+body.66.weight
+
+0
+@
+
+jc
+val_5
+
+
+@
+
+"B
+$pkg.onnxscript.optimizer.folded_from['body.1.weight', 'val_4']jc
+val_6
+
+
+@
+
+"B
+$pkg.onnxscript.optimizer.folded_from['body.3.weight', 'val_4']jc
+val_7
+
+
+@
+
+"B
+$pkg.onnxscript.optimizer.folded_from['body.5.weight', 'val_4']jc
+val_8
+
+
+@
+
+"B
+$pkg.onnxscript.optimizer.folded_from['body.7.weight', 'val_4']jc
+val_9
+
+
+@
+
+"B
+$pkg.onnxscript.optimizer.folded_from['body.9.weight', 'val_4']je
+val_10
+
+
+@
+
+"C
+$pkg.onnxscript.optimizer.folded_from['body.11.weight', 'val_4']je
+val_11
+
+
+@
+
+"C
+$pkg.onnxscript.optimizer.folded_from['body.13.weight', 'val_4']je
+val_12
+
+
+@
+
+"C
+$pkg.onnxscript.optimizer.folded_from['body.15.weight', 'val_4']je
+val_13
+
+
+@
+
+"C
+$pkg.onnxscript.optimizer.folded_from['body.17.weight', 'val_4']je
+val_14
+
+
+@
+
+"C
+$pkg.onnxscript.optimizer.folded_from['body.19.weight', 'val_4']je
+val_15
+
+
+@
+
+"C
+$pkg.onnxscript.optimizer.folded_from['body.21.weight', 'val_4']je
+val_16
+
+
+@
+
+"C
+$pkg.onnxscript.optimizer.folded_from['body.23.weight', 'val_4']je
+val_17
+
+
+@
+
+"C
+$pkg.onnxscript.optimizer.folded_from['body.25.weight', 'val_4']je
+val_18
+
+
+@
+
+"C
+$pkg.onnxscript.optimizer.folded_from['body.27.weight', 'val_4']je
+val_19
+
+
+@
+
+"C
+$pkg.onnxscript.optimizer.folded_from['body.29.weight', 'val_4']je
+val_20
+
+
+@
+
+"C
+$pkg.onnxscript.optimizer.folded_from['body.31.weight', 'val_4']je
+val_21
+
+
+@
+
+"C
+$pkg.onnxscript.optimizer.folded_from['body.33.weight', 'val_4']je
+val_22
+
+
+@
+
+"C
+$pkg.onnxscript.optimizer.folded_from['body.35.weight', 'val_4']je
+val_23
+
+
+@
+
+"C
+$pkg.onnxscript.optimizer.folded_from['body.37.weight', 'val_4']je
+val_24
+
+
+@
+
+"C
+$pkg.onnxscript.optimizer.folded_from['body.39.weight', 'val_4']je
+val_25
+
+
+@
+
+"C
+$pkg.onnxscript.optimizer.folded_from['body.41.weight', 'val_4']je
+val_26
+
+
+@
+
+"C
+$pkg.onnxscript.optimizer.folded_from['body.43.weight', 'val_4']je
+val_27
+
+
+@
+
+"C
+$pkg.onnxscript.optimizer.folded_from['body.45.weight', 'val_4']je
+val_28
+
+
+@
+
+"C
+$pkg.onnxscript.optimizer.folded_from['body.47.weight', 'val_4']je
+val_29
+
+
+@
+
+"C
+$pkg.onnxscript.optimizer.folded_from['body.49.weight', 'val_4']je
+val_30
+
+
+@
+
+"C
+$pkg.onnxscript.optimizer.folded_from['body.51.weight', 'val_4']je
+val_31
+
+
+@
+
+"C
+$pkg.onnxscript.optimizer.folded_from['body.53.weight', 'val_4']je
+val_32
+
+
+@
+
+"C
+$pkg.onnxscript.optimizer.folded_from['body.55.weight', 'val_4']je
+val_33
+
+
+@
+
+"C
+$pkg.onnxscript.optimizer.folded_from['body.57.weight', 'val_4']je
+val_34
+
+
+@
+
+"C
+$pkg.onnxscript.optimizer.folded_from['body.59.weight', 'val_4']je
+val_35
+
+
+@
+
+"C
+$pkg.onnxscript.optimizer.folded_from['body.61.weight', 'val_4']je
+val_36
+
+
+@
+
+"C
+$pkg.onnxscript.optimizer.folded_from['body.63.weight', 'val_4']je
+val_37
+
+
+@
+
+"C
+$pkg.onnxscript.optimizer.folded_from['body.65.weight', 'val_4']j
+val_38
+
+
+j+
+conv2d!
+
+
+@
+height
+widthj*
+prelu!
+
+
+@
+height
+widthj-
+conv2d_1!
+
+
+@
+height
+widthj,
+prelu_1!
+
+
+@
+height
+widthj-
+conv2d_2!
+
+
+@
+height
+widthj,
+prelu_2!
+
+
+@
+height
+widthj-
+conv2d_3!
+
+
+@
+height
+widthj,
+prelu_3!
+
+
+@
+height
+widthj-
+conv2d_4!
+
+
+@
+height
+widthj,
+prelu_4!
+
+
+@
+height
+widthj-
+conv2d_5!
+
+
+@
+height
+widthj,
+prelu_5!
+
+
+@
+height
+widthj-
+conv2d_6!
+
+
+@
+height
+widthj,
+prelu_6!
+
+
+@
+height
+widthj-
+conv2d_7!
+
+
+@
+height
+widthj,
+prelu_7!
+
+
+@
+height
+widthj-
+conv2d_8!
+
+
+@
+height
+widthj,
+prelu_8!
+
+
+@
+height
+widthj-
+conv2d_9!
+
+
+@
+height
+widthj,
+prelu_9!
+
+
+@
+height
+widthj.
+	conv2d_10!
+
+
+@
+height
+widthj-
+prelu_10!
+
+
+@
+height
+widthj.
+	conv2d_11!
+
+
+@
+height
+widthj-
+prelu_11!
+
+
+@
+height
+widthj.
+	conv2d_12!
+
+
+@
+height
+widthj-
+prelu_12!
+
+
+@
+height
+widthj.
+	conv2d_13!
+
+
+@
+height
+widthj-
+prelu_13!
+
+
+@
+height
+widthj.
+	conv2d_14!
+
+
+@
+height
+widthj-
+prelu_14!
+
+
+@
+height
+widthj.
+	conv2d_15!
+
+
+@
+height
+widthj-
+prelu_15!
+
+
+@
+height
+widthj.
+	conv2d_16!
+
+
+@
+height
+widthj-
+prelu_16!
+
+
+@
+height
+widthj.
+	conv2d_17!
+
+
+@
+height
+widthj-
+prelu_17!
+
+
+@
+height
+widthj.
+	conv2d_18!
+
+
+@
+height
+widthj-
+prelu_18!
+
+
+@
+height
+widthj.
+	conv2d_19!
+
+
+@
+height
+widthj-
+prelu_19!
+
+
+@
+height
+widthj.
+	conv2d_20!
+
+
+@
+height
+widthj-
+prelu_20!
+
+
+@
+height
+widthj.
+	conv2d_21!
+
+
+@
+height
+widthj-
+prelu_21!
+
+
+@
+height
+widthj.
+	conv2d_22!
+
+
+@
+height
+widthj-
+prelu_22!
+
+
+@
+height
+widthj.
+	conv2d_23!
+
+
+@
+height
+widthj-
+prelu_23!
+
+
+@
+height
+widthj.
+	conv2d_24!
+
+
+@
+height
+widthj-
+prelu_24!
+
+
+@
+height
+widthj.
+	conv2d_25!
+
+
+@
+height
+widthj-
+prelu_25!
+
+
+@
+height
+widthj.
+	conv2d_26!
+
+
+@
+height
+widthj-
+prelu_26!
+
+
+@
+height
+widthj.
+	conv2d_27!
+
+
+@
+height
+widthj-
+prelu_27!
+
+
+@
+height
+widthj.
+	conv2d_28!
+
+
+@
+height
+widthj-
+prelu_28!
+
+
+@
+height
+widthj.
+	conv2d_29!
+
+
+@
+height
+widthj-
+prelu_29!
+
+
+@
+height
+widthj.
+	conv2d_30!
+
+
+@
+height
+widthj-
+prelu_30!
+
+
+@
+height
+widthj.
+	conv2d_31!
+
+
+@
+height
+widthj-
+prelu_31!
+
+
+@
+height
+widthj.
+	conv2d_32!
+
+
+@
+height
+widthj-
+prelu_32!
+
+
+@
+height
+widthj.
+	conv2d_33!
+
+
+0
+height
+widthj6
+pixel_shuffle%
+#
+
+
+
+4*height
+	4*widthj;
+upsample_nearest2d%
+#
+
+
+
+4*height
+	4*widthB
+ 

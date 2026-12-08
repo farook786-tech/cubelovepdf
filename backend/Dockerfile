@@ -17,10 +17,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN useradd --create-home --uid 10001 appuser
 
 WORKDIR /app
-COPY requirements.txt .
+COPY backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY app/ ./app/
+COPY backend/app/ ./app/
+COPY models/ /app/models/
+
+ENV MODELS_DIR=/app/models
 
 RUN mkdir -p /data/uploads /data/results && chown -R appuser:appuser /data /app
 

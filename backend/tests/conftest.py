@@ -28,6 +28,7 @@ celery_app.conf.task_eager_propagates = True
 def isolated_data_dir(tmp_path: Path):
     settings.DATA_DIR = tmp_path / "data"
     settings.MAX_FILE_SIZE_MB = 10
+    app.state.limiter.reset()
     init_db()
     yield
     settings.MAX_FILE_SIZE_MB = 100

@@ -22,11 +22,13 @@ import {
   Stamp,
   Trash2,
   Unlock,
+  ZoomIn,
 } from "lucide-react";
 
 export type ToolCategory =
   | "Organize & Pages"
   | "Optimize & Convert"
+  | "Image tools"
   | "Security & Edit";
 
 export interface ToolDef {
@@ -261,11 +263,22 @@ export const TOOLS: ToolDef[] = [
     minFiles: 1,
     icon: ShieldOff,
   },
+  {
+    id: "upscale",
+    name: "Upscale Image",
+    description: "Enlarge images (1.1x–8x) with Real-ESRGAN AI or Lanczos.",
+    category: "Image tools",
+    accept: ".jpg,.jpeg,.png,.webp,.bmp,.tiff,.tif",
+    multiple: true,
+    minFiles: 1,
+    icon: ZoomIn,
+  },
 ];
 
 export const TOOL_CATEGORIES: ToolCategory[] = [
   "Organize & Pages",
   "Optimize & Convert",
+  "Image tools",
   "Security & Edit",
 ];
 

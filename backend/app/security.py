@@ -21,6 +21,8 @@ ALLOWED_MIME_TYPES = {
     "image/jpeg",
     "image/png",
     "image/webp",
+    "image/bmp",
+    "image/tiff",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "application/vnd.openxmlformats-officedocument.presentationml.presentation",

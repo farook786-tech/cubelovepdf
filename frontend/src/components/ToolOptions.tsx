@@ -328,6 +328,75 @@ export const ToolOptionsFields: React.FC<ToolOptionsProps> = ({ toolId, options,
           Ready to convert with macros and external links disabled.
         </p>
       )}
+
+      {toolId === "upscale" && (
+        <>
+          <label className="field">
+            Mode
+            <select
+              value={String(options.mode || "ai")}
+              onChange={(e) => update({ mode: e.target.value })}
+            >
+              <option value="ai">AI (Real-ESRGAN)</option>
+              <option value="standard">Standard (Lanczos, faster)</option>
+            </select>
+          </label>
+          <div className="field">
+            <label htmlFor="upscale-scale-input">Scale (1.1x – 8x)</label>
+            <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+              <input
+                id="upscale-scale-input"
+                type="number"
+                step="0.1"
+                min={1.1}
+                max={8}
+                value={Number(options.scale ?? 2)}
+                onChange={(e) => update({ scale: Number(e.target.value) })}
+                style={{ flex: 1, minWidth: 0 }}
+              />
+              <button
+                type="button"
+                className={`btn btn-sm ${Number(options.scale ?? 2) === 2 ? "btn-primary" : ""}`}
+                onClick={() => update({ scale: 2 })}
+              >
+                2x
+              </button>
+              <button
+                type="button"
+                className={`btn btn-sm ${Number(options.scale ?? 2) === 4 ? "btn-primary" : ""}`}
+                onClick={() => update({ scale: 4 })}
+              >
+                4x
+              </button>
+            </div>
+          </div>
+          <label className="field">
+            Output format
+            <select
+              value={String(options.output_format || "same")}
+              onChange={(e) => update({ output_format: e.target.value })}
+            >
+              <option value="same">Same as input</option>
+              <option value="jpg">JPG</option>
+              <option value="png">PNG</option>
+              <option value="webp">WebP</option>
+            </select>
+          </label>
+          <label className="field">
+            Quality (JPG/WebP: 20–95)
+            <input
+              type="number"
+              min={20}
+              max={95}
+              value={Number(options.quality || 90)}
+              onChange={(e) => update({ quality: Number(e.target.value) })}
+            />
+          </label>
+          <div className="warning-box" style={{ marginTop: 0 }}>
+            AI upscaling may change fine details. Check text and numbers.
+          </div>
+        </>
+      )}
     </div>
   );
 };

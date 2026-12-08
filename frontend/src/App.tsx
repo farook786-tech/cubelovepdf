@@ -14,6 +14,7 @@ import {
   type UploadedFile,
 } from "./api/client";
 import { DropZone, formatBytes } from "./components/DropZone";
+import { ComparisonSlider } from "./components/ComparisonSlider";
 import { RecentWork } from "./components/RecentWork";
 import { ToolOptionsFields, ToolWorkspacePreview } from "./components/ToolOptions";
 import { TOOL_CATEGORIES, TOOLS, type ToolCategory, type ToolDef } from "./tools/registry";
@@ -349,6 +350,22 @@ export function App() {
                   setOptions={setOptions}
                 />
               )}
+
+              {activeTool.id === "upscale" &&
+                job?.status === "done" &&
+                job.result_file_id &&
+                files.length === 1 && (
+                  <ComparisonSlider
+                    beforeFileId={String(job.result_meta?.preview_before_id || files[0].id)}
+                    afterFileId={String(job.result_meta?.preview_after_id || job.result_file_id)}
+                    beforeWidth={job.result_meta?.before_width as number | undefined}
+                    beforeHeight={job.result_meta?.before_height as number | undefined}
+                    afterWidth={job.result_meta?.after_width as number | undefined}
+                    afterHeight={job.result_meta?.after_height as number | undefined}
+                    beforeBytes={job.result_meta?.before_bytes as number | undefined}
+                    afterBytes={job.result_meta?.after_bytes as number | undefined}
+                  />
+                )}
             </section>
 
             <aside className="panel options-sidebar" aria-label="Options and actions">

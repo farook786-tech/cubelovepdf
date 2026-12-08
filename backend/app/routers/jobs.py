@@ -45,6 +45,7 @@ SUPPORTED_TOOLS = {
     "pdf_to_excel",
     "ppt_to_pdf",
     "redact",
+    "upscale",
 }
 
 
@@ -63,6 +64,11 @@ def create_job(
 ) -> dict[str, Any]:
     if payload.tool not in SUPPORTED_TOOLS:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unsupported tool.")
+    if payload.tool == "upscale" and len(payload.input_file_ids) > settings.UPSCALE_MAX_FILES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Upscale Image supports at most {settings.UPSCALE_MAX_FILES} files per job.",
+        )
 
     owner_hash = require_session_token_hash(request, response)
     for fid in payload.input_file_ids:

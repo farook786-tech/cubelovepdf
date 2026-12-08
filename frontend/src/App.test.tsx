@@ -20,6 +20,8 @@ describe("cubelovepdf redesigned light UI", () => {
     expect(await screen.findByText(/Processed on our company server/i)).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "All" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Organize & Pages" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Image tools" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Upscale Image/i })).toBeInTheDocument();
 
     const search = screen.getByLabelText("Search tools");
     fireEvent.change(search, { target: { value: "merge" } });

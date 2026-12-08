@@ -33,6 +33,7 @@ from app.workers.engines.pdf_core import (
 )
 from app.workers.engines.pdf_security import protect_pdf, unlock_pdf
 from app.workers.engines.redact import redact_pdf
+from app.workers.engines.upscale import upscale_images
 
 logger = logging.getLogger("cubelovepdf.worker")
 
@@ -292,6 +293,50 @@ def process_job(self, job_id: str, options: dict[str, Any] | None = None) -> dic
                 boxes=list(options.get("boxes", [])),
                 progress_cb=progress_cb,
             )
+        elif tool == "upscale":
+            final_path, out_ext, out_mime, out_display, meta, prev_before, prev_after = upscale_images(
+                input_paths=input_paths,
+                input_mimes=[r["mime_type"] for r in input_records],
+                output_base_path=settings.results_dir / result_id,
+                scale=float(options.get("scale", 2)),
+                mode=str(options.get("mode", "ai")),
+                output_format=str(options.get("output_format", "same")),
+                quality=int(options.get("quality", 90)),
+                progress_cb=progress_cb,
+                cancel_cb=cancel_cb,
+            )
+            out_path = final_path
+            out_stored = final_path.name
+            if prev_before is not None:
+                pb_id = uuid.uuid4().hex
+                pb_name = f"{pb_id}.png"
+                (settings.results_dir / pb_name).write_bytes(prev_before)
+                insert_file(
+                    file_id=pb_id,
+                    owner_token_hash=owner_hash,
+                    stored_name=pb_name,
+                    display_name="preview_before.png",
+                    mime_type="image/png",
+                    size_bytes=len(prev_before),
+                    storage_kind="result",
+                    expires_at=job["expires_at"],
+                )
+                meta["preview_before_id"] = pb_id
+            if prev_after is not None:
+                pa_id = uuid.uuid4().hex
+                pa_name = f"{pa_id}.png"
+                (settings.results_dir / pa_name).write_bytes(prev_after)
+                insert_file(
+                    file_id=pa_id,
+                    owner_token_hash=owner_hash,
+                    stored_name=pa_name,
+                    display_name="preview_after.png",
+                    mime_type="image/png",
+                    size_bytes=len(prev_after),
+                    storage_kind="result",
+                    expires_at=job["expires_at"],
+                )
+                meta["preview_after_id"] = pa_id
         else:
             raise DocumentProcessingError(f"Unsupported tool: {tool}")
 
