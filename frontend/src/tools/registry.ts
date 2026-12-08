@@ -40,6 +40,7 @@ export interface ToolDef {
   multiple: boolean;
   minFiles: number;
   icon: LucideIcon;
+  serverOnly?: boolean;
 }
 
 export const TOOLS: ToolDef[] = [
@@ -132,6 +133,7 @@ export const TOOLS: ToolDef[] = [
     multiple: false,
     minFiles: 1,
     icon: FileText,
+    serverOnly: true,
   },
   {
     id: "excel_to_pdf",
@@ -142,6 +144,7 @@ export const TOOLS: ToolDef[] = [
     multiple: false,
     minFiles: 1,
     icon: FileSpreadsheet,
+    serverOnly: true,
   },
   {
     id: "ppt_to_pdf",
@@ -152,6 +155,7 @@ export const TOOLS: ToolDef[] = [
     multiple: false,
     minFiles: 1,
     icon: Presentation,
+    serverOnly: true,
   },
   {
     id: "jpg_to_pdf",
@@ -182,6 +186,7 @@ export const TOOLS: ToolDef[] = [
     multiple: false,
     minFiles: 1,
     icon: ScanText,
+    serverOnly: true,
   },
   {
     id: "pdf_to_word",
@@ -192,6 +197,7 @@ export const TOOLS: ToolDef[] = [
     multiple: false,
     minFiles: 1,
     icon: FileType,
+    serverOnly: true,
   },
   {
     id: "pdf_to_excel",
@@ -202,6 +208,7 @@ export const TOOLS: ToolDef[] = [
     multiple: false,
     minFiles: 1,
     icon: FileSpreadsheet,
+    serverOnly: true,
   },
   {
     id: "protect",
@@ -212,6 +219,7 @@ export const TOOLS: ToolDef[] = [
     multiple: false,
     minFiles: 1,
     icon: Lock,
+    serverOnly: true,
   },
   {
     id: "unlock",
@@ -222,6 +230,7 @@ export const TOOLS: ToolDef[] = [
     multiple: false,
     minFiles: 1,
     icon: Unlock,
+    serverOnly: true,
   },
   {
     id: "page_numbers",

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, CheckCircle2, Clock, Download, FileText, Search, ShieldCheck, Sparkles, X } from "lucide-react";
 import {
+  IS_STATIC_MODE,
   cancelJob,
   createJob,
   deleteJob,
@@ -200,12 +201,14 @@ export function App() {
             <FileText size={19} />
           </span>
           <span className="brand-title">cubelovepdf</span>
-          <span className="brand-pill">Self-Hosted</span>
+          <span className="brand-pill">{IS_STATIC_MODE ? "Browser-Only" : "Self-Hosted"}</span>
         </button>
 
         <div className="topbar-meta">
           <span>
-            Processed on our company server · Auto-deleted in {session.retention_days} days
+            {IS_STATIC_MODE
+              ? "Processed locally in your browser · No files uploaded"
+              : `Processed on our company server · Auto-deleted in ${session.retention_days} days`}
           </span>
           {activeTool && (
             <button
@@ -283,12 +286,16 @@ export function App() {
             <div className="tool-grid">
               {filteredTools.map((tool) => {
                 const Icon = tool.icon;
+                const disabledInStatic = IS_STATIC_MODE && tool.serverOnly;
                 return (
                   <button
                     key={tool.id}
                     type="button"
                     className="tool-card"
+                    disabled={disabledInStatic}
+                    style={disabledInStatic ? { opacity: 0.55, cursor: "not-allowed" } : undefined}
                     onClick={() => {
+                      if (disabledInStatic) return;
                       resetToolWorkspace();
                       setActiveTool(tool);
                     }}
@@ -297,7 +304,9 @@ export function App() {
                       <span className="tool-card-icon" aria-hidden="true">
                         <Icon size={21} />
                       </span>
-                      <span className="tool-card-cat">{tool.category.split(" ")[0]}</span>
+                      <span className="tool-card-cat">
+                        {disabledInStatic ? "Server Only" : tool.category.split(" ")[0]}
+                      </span>
                     </div>
                     <span className="tool-card-name">{tool.name}</span>
                     <span className="tool-card-desc">{tool.description}</span>

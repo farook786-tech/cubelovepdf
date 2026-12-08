@@ -1,0 +1,9 @@
+[build]
+  base = "frontend"
+  command = "npm run build:static"
+  publish = "dist"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

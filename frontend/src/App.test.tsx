@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import App from "./App";
 
 vi.mock("./api/client", () => ({
+  IS_STATIC_MODE: false,
   initSession: vi.fn().mockResolvedValue({ max_file_size_mb: 100, retention_days: 5 }),
   getRecentJobs: vi.fn().mockResolvedValue([]),
   uploadFile: vi.fn(),

@@ -1,5 +1,5 @@
 import React from "react";
-import type { UploadedFile } from "../api/client";
+import { IS_STATIC_MODE, type UploadedFile } from "../api/client";
 import { PdfPreview } from "./PdfPreview";
 import { PdfEditorCanvas, type EditItem, type RedactBox } from "./PdfEditorCanvas";
 
@@ -334,11 +334,12 @@ export const ToolOptionsFields: React.FC<ToolOptionsProps> = ({ toolId, options,
           <label className="field">
             Mode
             <select
-              value={String(options.mode || "ai")}
+              value={IS_STATIC_MODE ? "standard" : String(options.mode || "ai")}
               onChange={(e) => update({ mode: e.target.value })}
+              disabled={IS_STATIC_MODE}
             >
-              <option value="ai">AI (Real-ESRGAN)</option>
-              <option value="standard">Standard (Lanczos, faster)</option>
+              {!IS_STATIC_MODE && <option value="ai">AI (Real-ESRGAN)</option>}
+              <option value="standard">Standard (Browser Canvas / Lanczos)</option>
             </select>
           </label>
           <div className="field">
