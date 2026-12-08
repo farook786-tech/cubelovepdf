@@ -1,0 +1,132 @@
+import uuid
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
+
+from app.config import settings
+from app.db import (
+    delete_job_for_owner,
+    get_file_for_owner,
+    get_job_for_owner,
+    insert_job,
+    list_recent_jobs,
+    update_job,
+)
+from app.ephemeral_secrets import store_ephemeral_secret
+from app.rate_limit import limiter
+from app.security import require_session_token_hash, verify_csrf
+from app.sse import job_event_stream, mark_job_cancelled
+from app.workers.tasks import process_job
+
+router = APIRouter(prefix="/api/jobs", tags=["jobs"])
+
+SUPPORTED_TOOLS = {
+    "merge",
+    "split",
+    "remove_pages",
+    "extract_pages",
+    "organize",
+    "rotate",
+    "compress",
+    "word_to_pdf",
+    "excel_to_pdf",
+    "jpg_to_pdf",
+    "pdf_to_jpg",
+    "protect",
+    "unlock",
+    "edit",
+    "page_numbers",
+    "watermark",
+    "crop",
+    "ocr",
+    "pdf_to_word",
+    "pdf_to_excel",
+    "ppt_to_pdf",
+    "redact",
+}
+
+
+class CreateJobRequest(BaseModel):
+    tool: str
+    input_file_ids: list[str] = Field(min_length=1, max_length=100)
+    options: dict[str, Any] = Field(default_factory=dict)
+
+
+@router.post("", dependencies=[Depends(verify_csrf)])
+@limiter.limit(settings.RATE_LIMIT_JOBS)
+def create_job(
+    payload: CreateJobRequest,
+    request: Request,
+    response: Response,
+) -> dict[str, Any]:
+    if payload.tool not in SUPPORTED_TOOLS:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unsupported tool.")
+
+    owner_hash = require_session_token_hash(request, response)
+    for fid in payload.input_file_ids:
+        if not get_file_for_owner(fid, owner_hash):
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Input file not found.")
+
+    job_id = uuid.uuid4().hex
+    password = payload.options.get("password")
+    if isinstance(password, str) and password:
+        store_ephemeral_secret(job_id, password)
+    clean_options = {k: v for k, v in payload.options.items() if k != "password"}
+    job = insert_job(job_id=job_id, owner_token_hash=owner_hash, tool=payload.tool, input_file_ids=payload.input_file_ids)
+    process_job.delay(job_id, clean_options)
+    return job
+
+
+@router.get("/recent")
+def recent_jobs(request: Request, response: Response) -> list[dict[str, Any]]:
+    owner_hash = require_session_token_hash(request, response)
+    return list_recent_jobs(owner_hash)
+
+
+@router.get("/{job_id}")
+def get_job(job_id: str, request: Request, response: Response) -> dict[str, Any]:
+    owner_hash = require_session_token_hash(request, response)
+    job = get_job_for_owner(job_id, owner_hash)
+    if not job:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found.")
+    return job
+
+
+@router.get("/{job_id}/events")
+async def job_events(job_id: str, request: Request, response: Response) -> StreamingResponse:
+    owner_hash = require_session_token_hash(request, response)
+    job = get_job_for_owner(job_id, owner_hash)
+    if not job:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found.")
+    return StreamingResponse(
+        job_event_stream(job_id),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@router.post("/{job_id}/cancel", dependencies=[Depends(verify_csrf)])
+def cancel_job(job_id: str, request: Request, response: Response) -> dict[str, str]:
+    owner_hash = require_session_token_hash(request, response)
+    job = get_job_for_owner(job_id, owner_hash)
+    if not job:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found.")
+    if job["status"] in {"queued", "processing"}:
+        mark_job_cancelled(job_id)
+        update_job(job_id, status="cancelled", message="Cancelled by user")
+    return {"status": "cancelled"}
+
+
+@router.delete("/{job_id}", dependencies=[Depends(verify_csrf)])
+def delete_job(job_id: str, request: Request, response: Response) -> dict[str, str]:
+    owner_hash = require_session_token_hash(request, response)
+    job = get_job_for_owner(job_id, owner_hash)
+    if not job:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found.")
+    deleted_files = delete_job_for_owner(job_id, owner_hash)
+    for f in deleted_files:
+        folder = settings.uploads_dir if f["storage_kind"] == "upload" else settings.results_dir
+        (folder / f["stored_name"]).unlink(missing_ok=True)
+    return {"status": "deleted"}

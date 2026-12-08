@@ -1,0 +1,129 @@
+import uuid
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile, status
+from fastapi.responses import FileResponse
+
+from app.config import settings
+from app.db import get_file_for_owner, insert_file
+from app.rate_limit import limiter
+from app.security import (
+    ALLOWED_MIME_TYPES,
+    detect_real_mime,
+    require_session_token_hash,
+    sanitize_filename,
+    scan_for_malware,
+    verify_csrf,
+)
+
+router = APIRouter(prefix="/api/files", tags=["files"])
+
+MIME_TO_EXT = {
+    "application/pdf": ".pdf",
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": ".pptx",
+    "application/msword": ".doc",
+    "application/vnd.ms-excel": ".xls",
+    "application/vnd.ms-powerpoint": ".ppt",
+}
+
+
+@router.post("/upload", dependencies=[Depends(verify_csrf)])
+@limiter.limit(settings.RATE_LIMIT_UPLOADS)
+async def upload_file(
+    request: Request,
+    response: Response,
+    file: UploadFile = File(...),
+) -> dict:
+    owner_hash = require_session_token_hash(request, response)
+    display_name = sanitize_filename(file.filename or "document")
+
+    chunks: list[bytes] = []
+    total_size = 0
+    max_bytes = settings.max_file_size_bytes
+
+    while True:
+        chunk = await file.read(1024 * 1024)
+        if not chunk:
+            break
+        total_size += len(chunk)
+        if total_size > max_bytes:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=f"File exceeds the {settings.MAX_FILE_SIZE_MB} MB limit.",
+            )
+        chunks.append(chunk)
+
+    if total_size == 0:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file is empty.")
+
+    raw = b"".join(chunks)
+    real_mime = detect_real_mime(raw)
+    if real_mime not in ALLOWED_MIME_TYPES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Unsupported or unrecognized file type.",
+        )
+
+    file_id = uuid.uuid4().hex
+    ext = MIME_TO_EXT.get(real_mime, ".bin")
+    stored_name = f"{file_id}{ext}"
+    dest = settings.uploads_dir / stored_name
+    dest.write_bytes(raw)
+
+    try:
+        scan_for_malware(dest)
+    except HTTPException:
+        dest.unlink(missing_ok=True)
+        raise
+
+    record = insert_file(
+        file_id=file_id,
+        owner_token_hash=owner_hash,
+        stored_name=stored_name,
+        display_name=display_name,
+        mime_type=real_mime,
+        size_bytes=total_size,
+        storage_kind="upload",
+    )
+    return record
+
+
+def _resolve_owner_file(file_id: str, request: Request, response: Response) -> tuple[dict, Path]:
+    owner_hash = require_session_token_hash(request, response)
+    rec = get_file_for_owner(file_id, owner_hash)
+    if not rec:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found.")
+    folder = settings.uploads_dir if rec["storage_kind"] == "upload" else settings.results_dir
+    path = folder / rec["stored_name"]
+    if not path.exists():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found.")
+    return rec, path
+
+
+@router.get("/{file_id}/download")
+def download_file(file_id: str, request: Request, response: Response) -> FileResponse:
+    rec, path = _resolve_owner_file(file_id, request, response)
+    return FileResponse(
+        path=path,
+        media_type=rec["mime_type"],
+        filename=rec["display_name"],
+        headers={"X-Content-Type-Options": "nosniff"},
+    )
+
+
+@router.get("/{file_id}/preview")
+def preview_file(file_id: str, request: Request, response: Response) -> FileResponse:
+    rec, path = _resolve_owner_file(file_id, request, response)
+    return FileResponse(
+        path=path,
+        media_type=rec["mime_type"],
+        headers={
+            "Content-Disposition": f'inline; filename="{rec["display_name"]}"',
+            "X-Content-Type-Options": "nosniff",
+        },
+    )

@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+node_modules/
+frontend/dist/
+data/
+*.db
+.env
+nginx/certs/*.key
+nginx/certs/*.crt
+nginx/certs/*.pem

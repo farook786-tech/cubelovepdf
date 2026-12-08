@@ -1,0 +1,33 @@
+# Core API & Server
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pydantic==2.10.4
+pydantic-settings==2.7.1
+python-multipart==0.0.20
+
+# Task Queue & Pub/Sub
+celery==5.4.0
+valkey==6.0.2
+redis==5.2.1
+
+# Security & Validation
+filetype==1.2.0
+slowapi==0.1.9
+clamd==1.0.2
+
+# PDF & Image Engines (Zero AGPL)
+pikepdf==9.5.1
+pypdf==5.1.0
+pypdfium2==4.30.1
+reportlab==4.2.5
+pillow==11.1.0
+
+# Office & OCR Engines (Zero AGPL)
+pytesseract==0.3.13
+pdfplumber==0.11.4
+openpyxl==3.1.5
+python-docx==1.1.2
+
+# Testing
+pytest==8.3.4
+httpx==0.28.1

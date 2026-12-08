@@ -1,0 +1,108 @@
+services:
+  nginx:
+    build:
+      context: .
+      dockerfile: nginx/Dockerfile
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/certs:/etc/nginx/certs:ro
+    depends_on:
+      - api
+    networks:
+      - edge
+      - internal
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ./backend
+    env_file:
+      - .env
+    volumes:
+      - cubelovepdf_data:/data
+    depends_on:
+      - valkey
+      - clamav
+    networks:
+      - internal
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: ./backend
+    command: celery -A app.workers.celery_app worker --loglevel=warning --concurrency=4
+    env_file:
+      - .env
+    volumes:
+      - cubelovepdf_data:/data
+    depends_on:
+      - valkey
+    networks:
+      - internal
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 2G
+    restart: unless-stopped
+
+  beat:
+    build:
+      context: ./backend
+    command: celery -A app.workers.celery_app beat --loglevel=warning
+    env_file:
+      - .env
+    volumes:
+      - cubelovepdf_data:/data
+    depends_on:
+      - valkey
+    networks:
+      - internal
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    command: valkey-server --save "" --appendonly no
+    networks:
+      - internal
+    restart: unless-stopped
+
+  clamav:
+    image: clamav/clamav:stable
+    networks:
+      - internal
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+    restart: unless-stopped
+
+volumes:
+  cubelovepdf_data:
+
+networks:
+  edge:
+    driver: bridge
+  internal:
+    driver: bridge
+    internal: true

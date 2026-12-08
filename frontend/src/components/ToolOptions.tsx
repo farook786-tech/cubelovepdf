@@ -1,0 +1,347 @@
+import React from "react";
+import type { UploadedFile } from "../api/client";
+import { PdfPreview } from "./PdfPreview";
+import { PdfEditorCanvas, type EditItem, type RedactBox } from "./PdfEditorCanvas";
+
+interface ToolOptionsProps {
+  toolId: string;
+  files: UploadedFile[];
+  options: Record<string, unknown>;
+  setOptions: React.Dispatch<React.SetStateAction<Record<string, unknown>>>;
+}
+
+export const ToolOptions: React.FC<ToolOptionsProps> = ({ toolId, files, options, setOptions }) => {
+  const update = (patch: Record<string, unknown>) =>
+    setOptions((prev) => ({ ...prev, ...patch }));
+
+  const firstPdf = files.find((f) => f.mime_type === "application/pdf");
+
+  const selectedPages = (options.pages as number[] | undefined) || [];
+  const togglePage = (p: number) => {
+    const next = selectedPages.includes(p)
+      ? selectedPages.filter((x) => x !== p)
+      : [...selectedPages, p].sort((a, b) => a - b);
+    update({ pages: next });
+  };
+
+  return (
+    <div>
+      {toolId === "split" && (
+        <div className="options-panel">
+          <label className="field">
+            Split mode
+            <select
+              value={String(options.mode || "each")}
+              onChange={(e) => update({ mode: e.target.value })}
+            >
+              <option value="each">Each page</option>
+              <option value="every_n">Every N pages</option>
+              <option value="range">Custom ranges</option>
+            </select>
+          </label>
+          {options.mode === "every_n" && (
+            <label className="field">
+              Pages per split
+              <input
+                type="number"
+                min={1}
+                value={Number(options.every_n || 2)}
+                onChange={(e) => update({ every_n: Number(e.target.value) })}
+              />
+            </label>
+          )}
+          {options.mode === "range" && (
+            <label className="field">
+              Page ranges (e.g. 1-3, 5)
+              <input
+                type="text"
+                value={String(options.ranges || "")}
+                onChange={(e) => update({ ranges: e.target.value })}
+                placeholder="1-2, 3"
+              />
+            </label>
+          )}
+        </div>
+      )}
+
+      {toolId === "rotate" && (
+        <div className="options-panel">
+          <label className="field">
+            Angle
+            <select
+              value={Number(options.angle || 90)}
+              onChange={(e) => update({ angle: Number(e.target.value) })}
+            >
+              <option value={90}>90° clockwise</option>
+              <option value={180}>180°</option>
+              <option value={270}>270° (90° counter-clockwise)</option>
+            </select>
+          </label>
+          <span style={{ fontSize: "0.85rem", color: "var(--muted)" }}>
+            {selectedPages.length > 0
+              ? `Rotating ${selectedPages.length} selected page(s)`
+              : "Click thumbnails below to select specific pages, or leave empty to rotate all."}
+          </span>
+        </div>
+      )}
+
+      {toolId === "compress" && (
+        <div className="options-panel">
+          <label className="field">
+            Compression level
+            <select
+              value={String(options.level || "medium")}
+              onChange={(e) => update({ level: e.target.value })}
+            >
+              <option value="low">Low (highest quality)</option>
+              <option value="medium">Medium (recommended)</option>
+              <option value="high">High (smallest size)</option>
+            </select>
+          </label>
+        </div>
+      )}
+
+      {toolId === "excel_to_pdf" && (
+        <div className="options-panel">
+          <label className="field">
+            Orientation
+            <select
+              value={String(options.orientation || "portrait")}
+              onChange={(e) => update({ orientation: e.target.value })}
+            >
+              <option value="portrait">Portrait</option>
+              <option value="landscape">Landscape</option>
+            </select>
+          </label>
+          <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 14 }}>
+            <input
+              type="checkbox"
+              checked={options.fit_to_width !== false}
+              onChange={(e) => update({ fit_to_width: e.target.checked })}
+            />
+            Fit all columns to page width
+          </label>
+        </div>
+      )}
+
+      {toolId === "jpg_to_pdf" && (
+        <div className="options-panel">
+          <label className="field">
+            Orientation
+            <select
+              value={String(options.orientation || "portrait")}
+              onChange={(e) => update({ orientation: e.target.value })}
+            >
+              <option value="portrait">Portrait</option>
+              <option value="landscape">Landscape</option>
+            </select>
+          </label>
+          <label className="field">
+            Margin (pt)
+            <input
+              type="number"
+              min={0}
+              max={100}
+              value={Number(options.margin_pt ?? 24)}
+              onChange={(e) => update({ margin_pt: Number(e.target.value) })}
+            />
+          </label>
+        </div>
+      )}
+
+      {toolId === "pdf_to_jpg" && (
+        <div className="options-panel">
+          <label className="field">
+            JPG Quality (20–95)
+            <input
+              type="number"
+              min={20}
+              max={95}
+              value={Number(options.quality || 85)}
+              onChange={(e) => update({ quality: Number(e.target.value) })}
+            />
+          </label>
+        </div>
+      )}
+
+      {(toolId === "protect" || toolId === "unlock") && (
+        <div className="options-panel">
+          <label className="field">
+            {toolId === "protect" ? "Password (AES-256)" : "PDF Password"}
+            <input
+              type="password"
+              value={String(options.password || "")}
+              onChange={(e) => update({ password: e.target.value })}
+              placeholder="Enter password"
+            />
+          </label>
+          <span style={{ fontSize: "0.82rem", color: "var(--muted)" }}>
+            Passwords are never stored or logged.
+          </span>
+        </div>
+      )}
+
+      {toolId === "page_numbers" && (
+        <div className="options-panel">
+          <label className="field">
+            Position
+            <select
+              value={String(options.position || "bottom-center")}
+              onChange={(e) => update({ position: e.target.value })}
+            >
+              <option value="bottom-center">Bottom center</option>
+              <option value="bottom-right">Bottom right</option>
+              <option value="bottom-left">Bottom left</option>
+              <option value="top-center">Top center</option>
+              <option value="top-right">Top right</option>
+              <option value="top-left">Top left</option>
+            </select>
+          </label>
+          <label className="field">
+            Format
+            <select
+              value={String(options.format || "1")}
+              onChange={(e) => update({ format: e.target.value })}
+            >
+              <option value="1">1, 2, 3...</option>
+              <option value="page_n">Page 1, Page 2...</option>
+              <option value="n_of_total">1 / N</option>
+              <option value="page_n_of_total">Page 1 of N</option>
+            </select>
+          </label>
+          <label className="field">
+            Start number
+            <input
+              type="number"
+              min={1}
+              value={Number(options.start_number || 1)}
+              onChange={(e) => update({ start_number: Number(e.target.value) })}
+            />
+          </label>
+        </div>
+      )}
+
+      {toolId === "watermark" && (
+        <div className="options-panel">
+          <label className="field">
+            Watermark text (or upload image as 2nd file)
+            <input
+              type="text"
+              value={String(options.text ?? "CONFIDENTIAL")}
+              onChange={(e) => update({ text: e.target.value })}
+            />
+          </label>
+          <label className="field">
+            Opacity (0.05–1)
+            <input
+              type="number"
+              step="0.05"
+              min={0.05}
+              max={1}
+              value={Number(options.opacity ?? 0.25)}
+              onChange={(e) => update({ opacity: Number(e.target.value) })}
+            />
+          </label>
+          <label className="field">
+            Angle
+            <input
+              type="number"
+              min={-180}
+              max={180}
+              value={Number(options.angle ?? 45)}
+              onChange={(e) => update({ angle: Number(e.target.value) })}
+            />
+          </label>
+          <label className="field">
+            Position
+            <select
+              value={String(options.position || "center")}
+              onChange={(e) => update({ position: e.target.value })}
+            >
+              <option value="center">Center</option>
+              <option value="top-left">Top left</option>
+              <option value="top-right">Top right</option>
+              <option value="bottom-left">Bottom left</option>
+              <option value="bottom-right">Bottom right</option>
+            </select>
+          </label>
+        </div>
+      )}
+
+      {toolId === "ocr" && (
+        <div className="options-panel">
+          <label className="field">
+            OCR Language
+            <select
+              value={String(options.language || "eng+tam")}
+              onChange={(e) => update({ language: e.target.value })}
+            >
+              <option value="eng+tam">English + Tamil</option>
+              <option value="eng">English only</option>
+              <option value="tam">Tamil only</option>
+            </select>
+          </label>
+        </div>
+      )}
+
+      {(toolId === "pdf_to_word" || toolId === "pdf_to_excel") && (
+        <div className="warning-box">
+          {toolId === "pdf_to_word"
+            ? "Note: Complex multi-column layouts or vector graphics may shift during conversion."
+            : "Note: Scanned PDFs will use OCR table extraction and results should be checked."}
+        </div>
+      )}
+
+      {toolId === "organize" && (
+        <div className="options-panel">
+          <label className="field" style={{ flex: 1 }}>
+            Page order JSON (e.g. [{`{"file_index":0,"page":2}`}, {`{"file_index":0,"page":1}`}])
+            <input
+              type="text"
+              value={String(options.page_order_text || "")}
+              onChange={(e) => {
+                const text = e.target.value;
+                try {
+                  const parsed = JSON.parse(text);
+                  update({ page_order_text: text, page_order: parsed });
+                } catch {
+                  update({ page_order_text: text });
+                }
+              }}
+              placeholder='[{"file_index":0,"page":1}]'
+            />
+          </label>
+        </div>
+      )}
+
+      {firstPdf && (toolId === "edit" || toolId === "redact" || toolId === "crop") && (
+        <PdfEditorCanvas
+          fileId={firstPdf.id}
+          mode={toolId as "edit" | "redact" | "crop"}
+          onEditItemsChange={(items: EditItem[]) => update({ items })}
+          onRedactBoxesChange={(boxes: RedactBox[]) => update({ boxes })}
+          onCropBoxChange={(box, page) => update({ box, pages: options.crop_all !== false ? undefined : [page] })}
+        />
+      )}
+
+      {firstPdf &&
+        toolId !== "edit" &&
+        toolId !== "redact" &&
+        toolId !== "crop" && (
+          <div style={{ marginTop: 18 }}>
+            <strong>
+              {toolId === "remove_pages" || toolId === "extract_pages" || toolId === "rotate"
+                ? "Select pages"
+                : "Preview"}
+            </strong>
+            <PdfPreview
+              fileId={firstPdf.id}
+              selectable={toolId === "remove_pages" || toolId === "extract_pages" || toolId === "rotate"}
+              selectedPages={selectedPages}
+              onTogglePage={togglePage}
+            />
+          </div>
+        )}
+    </div>
+  );
+};
