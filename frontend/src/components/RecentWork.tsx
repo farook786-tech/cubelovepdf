@@ -13,18 +13,16 @@ export const RecentWork: React.FC<RecentWorkProps> = ({ jobs, onDelete }) => {
     <section className="recent-panel" aria-label="Recent work">
       <h2 style={{ margin: "0 0 12px", fontSize: "1.05rem" }}>Recent work (last 5 days)</h2>
       {jobs.length === 0 ? (
-        <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.9rem" }}>
-          No recent jobs in this browser yet.
-        </p>
+        <div className="empty-state">No recent jobs in this browser yet.</div>
       ) : (
-        <ul className="file-list" style={{ margin: 0 }}>
+        <ul className="recent-list">
           {jobs.map((job) => (
-            <li key={job.id} className="file-item">
-              <div className="file-item-meta">
-                <div className="file-item-name">
+            <li key={job.id} className="recent-row">
+              <div className="file-card-body">
+                <div className="file-card-name">
                   {job.tool.replace(/_/g, " ")} — {job.result_name || job.status}
                 </div>
-                <div className="file-item-sub">
+                <div className="file-card-meta">
                   {job.result_size ? `${formatBytes(job.result_size)} · ` : ""}
                   Status: {job.status} · Expires {new Date(job.expires_at).toLocaleDateString()}
                 </div>

@@ -10,24 +10,22 @@ interface ToolOptionsProps {
   setOptions: React.Dispatch<React.SetStateAction<Record<string, unknown>>>;
 }
 
-export const ToolOptions: React.FC<ToolOptionsProps> = ({ toolId, files, options, setOptions }) => {
+export const ToolOptionsFields: React.FC<ToolOptionsProps> = ({ toolId, options, setOptions }) => {
   const update = (patch: Record<string, unknown>) =>
     setOptions((prev) => ({ ...prev, ...patch }));
 
-  const firstPdf = files.find((f) => f.mime_type === "application/pdf");
-
   const selectedPages = (options.pages as number[] | undefined) || [];
-  const togglePage = (p: number) => {
-    const next = selectedPages.includes(p)
-      ? selectedPages.filter((x) => x !== p)
-      : [...selectedPages, p].sort((a, b) => a - b);
-    update({ pages: next });
-  };
 
   return (
-    <div>
+    <div className="options-stack">
+      {toolId === "merge" && (
+        <p style={{ margin: 0, fontSize: "0.86rem", color: "var(--text-secondary)" }}>
+          Drag or use the arrow buttons on each file card to set the merge order.
+        </p>
+      )}
+
       {toolId === "split" && (
-        <div className="options-panel">
+        <>
           <label className="field">
             Split mode
             <select
@@ -61,13 +59,21 @@ export const ToolOptions: React.FC<ToolOptionsProps> = ({ toolId, files, options
               />
             </label>
           )}
-        </div>
+        </>
+      )}
+
+      {(toolId === "remove_pages" || toolId === "extract_pages") && (
+        <p style={{ margin: 0, fontSize: "0.86rem", color: "var(--text-secondary)" }}>
+          {selectedPages.length > 0
+            ? `Selected pages: ${selectedPages.join(", ")}`
+            : "Click page thumbnails below to select pages."}
+        </p>
       )}
 
       {toolId === "rotate" && (
-        <div className="options-panel">
+        <>
           <label className="field">
-            Angle
+            Rotation angle
             <select
               value={Number(options.angle || 90)}
               onChange={(e) => update({ angle: Number(e.target.value) })}
@@ -77,32 +83,30 @@ export const ToolOptions: React.FC<ToolOptionsProps> = ({ toolId, files, options
               <option value={270}>270° (90° counter-clockwise)</option>
             </select>
           </label>
-          <span style={{ fontSize: "0.85rem", color: "var(--muted)" }}>
+          <span style={{ fontSize: "0.84rem", color: "var(--muted)" }}>
             {selectedPages.length > 0
               ? `Rotating ${selectedPages.length} selected page(s)`
-              : "Click thumbnails below to select specific pages, or leave empty to rotate all."}
+              : "Leave unselected to rotate all pages."}
           </span>
-        </div>
+        </>
       )}
 
       {toolId === "compress" && (
-        <div className="options-panel">
-          <label className="field">
-            Compression level
-            <select
-              value={String(options.level || "medium")}
-              onChange={(e) => update({ level: e.target.value })}
-            >
-              <option value="low">Low (highest quality)</option>
-              <option value="medium">Medium (recommended)</option>
-              <option value="high">High (smallest size)</option>
-            </select>
-          </label>
-        </div>
+        <label className="field">
+          Compression level
+          <select
+            value={String(options.level || "medium")}
+            onChange={(e) => update({ level: e.target.value })}
+          >
+            <option value="low">Low (highest quality)</option>
+            <option value="medium">Medium (recommended)</option>
+            <option value="high">High (smallest size)</option>
+          </select>
+        </label>
       )}
 
       {toolId === "excel_to_pdf" && (
-        <div className="options-panel">
+        <>
           <label className="field">
             Orientation
             <select
@@ -113,7 +117,7 @@ export const ToolOptions: React.FC<ToolOptionsProps> = ({ toolId, files, options
               <option value="landscape">Landscape</option>
             </select>
           </label>
-          <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 14 }}>
+          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.88rem" }}>
             <input
               type="checkbox"
               checked={options.fit_to_width !== false}
@@ -121,11 +125,11 @@ export const ToolOptions: React.FC<ToolOptionsProps> = ({ toolId, files, options
             />
             Fit all columns to page width
           </label>
-        </div>
+        </>
       )}
 
       {toolId === "jpg_to_pdf" && (
-        <div className="options-panel">
+        <>
           <label className="field">
             Orientation
             <select
@@ -146,26 +150,24 @@ export const ToolOptions: React.FC<ToolOptionsProps> = ({ toolId, files, options
               onChange={(e) => update({ margin_pt: Number(e.target.value) })}
             />
           </label>
-        </div>
+        </>
       )}
 
       {toolId === "pdf_to_jpg" && (
-        <div className="options-panel">
-          <label className="field">
-            JPG Quality (20–95)
-            <input
-              type="number"
-              min={20}
-              max={95}
-              value={Number(options.quality || 85)}
-              onChange={(e) => update({ quality: Number(e.target.value) })}
-            />
-          </label>
-        </div>
+        <label className="field">
+          JPG Quality (20–95)
+          <input
+            type="number"
+            min={20}
+            max={95}
+            value={Number(options.quality || 85)}
+            onChange={(e) => update({ quality: Number(e.target.value) })}
+          />
+        </label>
       )}
 
       {(toolId === "protect" || toolId === "unlock") && (
-        <div className="options-panel">
+        <>
           <label className="field">
             {toolId === "protect" ? "Password (AES-256)" : "PDF Password"}
             <input
@@ -176,13 +178,13 @@ export const ToolOptions: React.FC<ToolOptionsProps> = ({ toolId, files, options
             />
           </label>
           <span style={{ fontSize: "0.82rem", color: "var(--muted)" }}>
-            Passwords are never stored or logged.
+            Passwords are encrypted in transit and never stored or logged.
           </span>
-        </div>
+        </>
       )}
 
       {toolId === "page_numbers" && (
-        <div className="options-panel">
+        <>
           <label className="field">
             Position
             <select
@@ -218,11 +220,11 @@ export const ToolOptions: React.FC<ToolOptionsProps> = ({ toolId, files, options
               onChange={(e) => update({ start_number: Number(e.target.value) })}
             />
           </label>
-        </div>
+        </>
       )}
 
       {toolId === "watermark" && (
-        <div className="options-panel">
+        <>
           <label className="field">
             Watermark text (or upload image as 2nd file)
             <input
@@ -265,83 +267,117 @@ export const ToolOptions: React.FC<ToolOptionsProps> = ({ toolId, files, options
               <option value="bottom-right">Bottom right</option>
             </select>
           </label>
-        </div>
+        </>
       )}
 
       {toolId === "ocr" && (
-        <div className="options-panel">
-          <label className="field">
-            OCR Language
-            <select
-              value={String(options.language || "eng+tam")}
-              onChange={(e) => update({ language: e.target.value })}
-            >
-              <option value="eng+tam">English + Tamil</option>
-              <option value="eng">English only</option>
-              <option value="tam">Tamil only</option>
-            </select>
-          </label>
-        </div>
+        <label className="field">
+          OCR Language
+          <select
+            value={String(options.language || "eng+tam")}
+            onChange={(e) => update({ language: e.target.value })}
+          >
+            <option value="eng+tam">English + Tamil</option>
+            <option value="eng">English only</option>
+            <option value="tam">Tamil only</option>
+          </select>
+        </label>
       )}
 
       {(toolId === "pdf_to_word" || toolId === "pdf_to_excel") && (
-        <div className="warning-box">
+        <div className="warning-box" style={{ marginTop: 0 }}>
           {toolId === "pdf_to_word"
-            ? "Note: Complex multi-column layouts or vector graphics may shift during conversion."
-            : "Note: Scanned PDFs will use OCR table extraction and results should be checked."}
+            ? "Complex multi-column layouts or vector graphics may shift during conversion."
+            : "Scanned PDFs will use OCR table extraction and results should be checked."}
         </div>
       )}
 
       {toolId === "organize" && (
-        <div className="options-panel">
-          <label className="field" style={{ flex: 1 }}>
-            Page order JSON (e.g. [{`{"file_index":0,"page":2}`}, {`{"file_index":0,"page":1}`}])
-            <input
-              type="text"
-              value={String(options.page_order_text || "")}
-              onChange={(e) => {
-                const text = e.target.value;
-                try {
-                  const parsed = JSON.parse(text);
-                  update({ page_order_text: text, page_order: parsed });
-                } catch {
-                  update({ page_order_text: text });
-                }
-              }}
-              placeholder='[{"file_index":0,"page":1}]'
-            />
-          </label>
-        </div>
+        <label className="field">
+          Page order JSON
+          <input
+            type="text"
+            value={String(options.page_order_text || "")}
+            onChange={(e) => {
+              const text = e.target.value;
+              try {
+                const parsed = JSON.parse(text);
+                update({ page_order_text: text, page_order: parsed });
+              } catch {
+                update({ page_order_text: text });
+              }
+            }}
+            placeholder='[{"file_index":0,"page":1}]'
+          />
+        </label>
       )}
 
-      {firstPdf && (toolId === "edit" || toolId === "redact" || toolId === "crop") && (
-        <PdfEditorCanvas
-          fileId={firstPdf.id}
-          mode={toolId as "edit" | "redact" | "crop"}
-          onEditItemsChange={(items: EditItem[]) => update({ items })}
-          onRedactBoxesChange={(boxes: RedactBox[]) => update({ boxes })}
-          onCropBoxChange={(box, page) => update({ box, pages: options.crop_all !== false ? undefined : [page] })}
-        />
+      {toolId === "crop" && (
+        <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.88rem" }}>
+          <input
+            type="checkbox"
+            checked={options.crop_all !== false}
+            onChange={(e) => update({ crop_all: e.target.checked })}
+          />
+          Apply crop box to all pages
+        </label>
       )}
 
-      {firstPdf &&
-        toolId !== "edit" &&
-        toolId !== "redact" &&
-        toolId !== "crop" && (
-          <div style={{ marginTop: 18 }}>
-            <strong>
-              {toolId === "remove_pages" || toolId === "extract_pages" || toolId === "rotate"
-                ? "Select pages"
-                : "Preview"}
-            </strong>
-            <PdfPreview
-              fileId={firstPdf.id}
-              selectable={toolId === "remove_pages" || toolId === "extract_pages" || toolId === "rotate"}
-              selectedPages={selectedPages}
-              onTogglePage={togglePage}
-            />
-          </div>
-        )}
+      {(toolId === "word_to_pdf" || toolId === "ppt_to_pdf") && (
+        <p style={{ margin: 0, fontSize: "0.86rem", color: "var(--text-secondary)" }}>
+          Ready to convert with macros and external links disabled.
+        </p>
+      )}
+    </div>
+  );
+};
+
+export const ToolWorkspacePreview: React.FC<ToolOptionsProps> = ({
+  toolId,
+  files,
+  options,
+  setOptions,
+}) => {
+  const firstPdf = files.find((f) => f.mime_type === "application/pdf");
+  if (!firstPdf) return null;
+
+  const update = (patch: Record<string, unknown>) =>
+    setOptions((prev) => ({ ...prev, ...patch }));
+  const selectedPages = (options.pages as number[] | undefined) || [];
+  const togglePage = (p: number) => {
+    const next = selectedPages.includes(p)
+      ? selectedPages.filter((x) => x !== p)
+      : [...selectedPages, p].sort((a, b) => a - b);
+    update({ pages: next });
+  };
+
+  if (toolId === "edit" || toolId === "redact" || toolId === "crop") {
+    return (
+      <PdfEditorCanvas
+        fileId={firstPdf.id}
+        mode={toolId as "edit" | "redact" | "crop"}
+        onEditItemsChange={(items: EditItem[]) => update({ items })}
+        onRedactBoxesChange={(boxes: RedactBox[]) => update({ boxes })}
+        onCropBoxChange={(box, page) =>
+          update({ box, pages: options.crop_all !== false ? undefined : [page] })
+        }
+      />
+    );
+  }
+
+  return (
+    <div style={{ marginTop: 18 }}>
+      <strong style={{ fontSize: "0.92rem" }}>
+        {toolId === "remove_pages" || toolId === "extract_pages" || toolId === "rotate"
+          ? "Select pages"
+          : "Page preview"}
+      </strong>
+      <PdfPreview
+        fileId={firstPdf.id}
+        selectable={toolId === "remove_pages" || toolId === "extract_pages" || toolId === "rotate"}
+        selectedPages={selectedPages}
+        onTogglePage={togglePage}
+      />
     </div>
   );
 };

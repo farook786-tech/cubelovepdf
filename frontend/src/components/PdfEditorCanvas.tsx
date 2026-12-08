@@ -190,7 +190,7 @@ export const PdfEditorCanvas: React.FC<PdfEditorCanvasProps> = ({
 
   return (
     <div style={{ marginTop: 14 }}>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 10 }}>
+      <div className="editor-toolbar">
         <button type="button" className="btn btn-sm" disabled={pageNum <= 1} onClick={() => setPageNum((p) => p - 1)}>
           Prev page
         </button>

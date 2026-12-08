@@ -1,3 +1,29 @@
+import type { LucideIcon } from "lucide-react";
+import {
+  Crop,
+  Eraser,
+  FileImage,
+  FileOutput,
+  FilePlus2,
+  FileSpreadsheet,
+  FileText,
+  FileType,
+  Hash,
+  Image as ImageIcon,
+  Layers,
+  Lock,
+  Minimize2,
+  PenTool,
+  Presentation,
+  RotateCw,
+  ScanText,
+  Scissors,
+  ShieldOff,
+  Stamp,
+  Trash2,
+  Unlock,
+} from "lucide-react";
+
 export type ToolCategory =
   | "Organize & Pages"
   | "Optimize & Convert"
@@ -11,6 +37,7 @@ export interface ToolDef {
   accept: string;
   multiple: boolean;
   minFiles: number;
+  icon: LucideIcon;
 }
 
 export const TOOLS: ToolDef[] = [
@@ -22,15 +49,17 @@ export const TOOLS: ToolDef[] = [
     accept: ".pdf,application/pdf",
     multiple: true,
     minFiles: 2,
+    icon: Layers,
   },
   {
     id: "split",
     name: "Split PDF",
-    description: "Split by page range, every N pages, or each page.",
+    description: "Split by range, every N pages, or each page.",
     category: "Organize & Pages",
     accept: ".pdf,application/pdf",
     multiple: false,
     minFiles: 1,
+    icon: Scissors,
   },
   {
     id: "remove_pages",
@@ -40,6 +69,7 @@ export const TOOLS: ToolDef[] = [
     accept: ".pdf,application/pdf",
     multiple: false,
     minFiles: 1,
+    icon: Trash2,
   },
   {
     id: "extract_pages",
@@ -49,6 +79,7 @@ export const TOOLS: ToolDef[] = [
     accept: ".pdf,application/pdf",
     multiple: false,
     minFiles: 1,
+    icon: FileOutput,
   },
   {
     id: "organize",
@@ -58,6 +89,7 @@ export const TOOLS: ToolDef[] = [
     accept: ".pdf,application/pdf",
     multiple: true,
     minFiles: 1,
+    icon: FilePlus2,
   },
   {
     id: "rotate",
@@ -67,6 +99,7 @@ export const TOOLS: ToolDef[] = [
     accept: ".pdf,application/pdf",
     multiple: false,
     minFiles: 1,
+    icon: RotateCw,
   },
   {
     id: "crop",
@@ -76,24 +109,27 @@ export const TOOLS: ToolDef[] = [
     accept: ".pdf,application/pdf",
     multiple: false,
     minFiles: 1,
+    icon: Crop,
   },
   {
     id: "compress",
     name: "Compress",
-    description: "Reduce PDF or image (JPG, PNG, WebP) size across 3 levels.",
+    description: "Shrink PDF or JPG, PNG, and WebP files across 3 levels.",
     category: "Optimize & Convert",
     accept: ".pdf,.jpg,.jpeg,.png,.webp",
     multiple: false,
     minFiles: 1,
+    icon: Minimize2,
   },
   {
     id: "word_to_pdf",
     name: "Word to PDF",
-    description: "Convert DOC/DOCX files to PDF on the server.",
+    description: "Convert DOC and DOCX documents to PDF.",
     category: "Optimize & Convert",
     accept: ".doc,.docx",
     multiple: false,
     minFiles: 1,
+    icon: FileText,
   },
   {
     id: "excel_to_pdf",
@@ -103,15 +139,17 @@ export const TOOLS: ToolDef[] = [
     accept: ".xls,.xlsx",
     multiple: false,
     minFiles: 1,
+    icon: FileSpreadsheet,
   },
   {
     id: "ppt_to_pdf",
     name: "PowerPoint to PDF",
-    description: "Convert PPT/PPTX presentations to PDF.",
+    description: "Convert PPT and PPTX presentations to PDF.",
     category: "Optimize & Convert",
     accept: ".ppt,.pptx",
     multiple: false,
     minFiles: 1,
+    icon: Presentation,
   },
   {
     id: "jpg_to_pdf",
@@ -121,24 +159,27 @@ export const TOOLS: ToolDef[] = [
     accept: ".jpg,.jpeg,.png,.webp",
     multiple: true,
     minFiles: 1,
+    icon: ImageIcon,
   },
   {
     id: "pdf_to_jpg",
     name: "PDF to JPG",
-    description: "Render pages to JPG with quality control (ZIP for many).",
+    description: "Render pages to JPG with quality control.",
     category: "Optimize & Convert",
     accept: ".pdf,application/pdf",
     multiple: false,
     minFiles: 1,
+    icon: FileImage,
   },
   {
     id: "ocr",
     name: "OCR PDF",
-    description: "Make scanned PDFs searchable (English & Tamil).",
+    description: "Make scanned PDFs searchable in English and Tamil.",
     category: "Optimize & Convert",
     accept: ".pdf,application/pdf",
     multiple: false,
     minFiles: 1,
+    icon: ScanText,
   },
   {
     id: "pdf_to_word",
@@ -148,15 +189,17 @@ export const TOOLS: ToolDef[] = [
     accept: ".pdf,application/pdf",
     multiple: false,
     minFiles: 1,
+    icon: FileType,
   },
   {
     id: "pdf_to_excel",
     name: "PDF to Excel",
-    description: "Extract tables (one sheet per table; OCR for scans).",
+    description: "Extract tables into sheets (with OCR for scans).",
     category: "Optimize & Convert",
     accept: ".pdf,application/pdf",
     multiple: false,
     minFiles: 1,
+    icon: FileSpreadsheet,
   },
   {
     id: "protect",
@@ -166,6 +209,7 @@ export const TOOLS: ToolDef[] = [
     accept: ".pdf,application/pdf",
     multiple: false,
     minFiles: 1,
+    icon: Lock,
   },
   {
     id: "unlock",
@@ -175,24 +219,27 @@ export const TOOLS: ToolDef[] = [
     accept: ".pdf,application/pdf",
     multiple: false,
     minFiles: 1,
+    icon: Unlock,
   },
   {
     id: "page_numbers",
     name: "Page Numbers",
-    description: "Add page numbers with position, format, and start number.",
+    description: "Add page numbers with position, format, and start.",
     category: "Security & Edit",
     accept: ".pdf,application/pdf",
     multiple: false,
     minFiles: 1,
+    icon: Hash,
   },
   {
     id: "watermark",
     name: "Watermark",
-    description: "Add text or image watermark with opacity, angle, position.",
+    description: "Add text or image watermark with opacity and angle.",
     category: "Security & Edit",
     accept: ".pdf,.png,.jpg,.jpeg",
     multiple: true,
     minFiles: 1,
+    icon: Stamp,
   },
   {
     id: "edit",
@@ -202,6 +249,7 @@ export const TOOLS: ToolDef[] = [
     accept: ".pdf,application/pdf",
     multiple: false,
     minFiles: 1,
+    icon: PenTool,
   },
   {
     id: "redact",
@@ -211,6 +259,7 @@ export const TOOLS: ToolDef[] = [
     accept: ".pdf,application/pdf",
     multiple: false,
     minFiles: 1,
+    icon: ShieldOff,
   },
 ];
 
@@ -219,3 +268,6 @@ export const TOOL_CATEGORIES: ToolCategory[] = [
   "Optimize & Convert",
   "Security & Edit",
 ];
+
+// Re-export Eraser if needed by consumers
+export { Eraser };

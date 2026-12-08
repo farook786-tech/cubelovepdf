@@ -14,16 +14,21 @@ vi.mock("./api/client", () => ({
   previewUrl: (id: string) => `/api/files/${id}/preview`,
 }));
 
-describe("cubelovepdf home & tool flow", () => {
-  it("renders tool grid, search, and server processing notice", async () => {
+describe("cubelovepdf redesigned light UI", () => {
+  it("renders header, category tabs, search, and opens Merge PDF workspace", async () => {
     render(<App />);
-    expect(await screen.findByText(/processed on our company server/i)).toBeInTheDocument();
-    expect(screen.getByText("Merge PDF")).toBeInTheDocument();
-    expect(screen.getByText("Redact PDF")).toBeInTheDocument();
+    expect(await screen.findByText(/Processed on our company server/i)).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "All" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Organize & Pages" })).toBeInTheDocument();
 
     const search = screen.getByLabelText("Search tools");
     fireEvent.change(search, { target: { value: "merge" } });
-    expect(screen.getByText("Merge PDF")).toBeInTheDocument();
-    expect(screen.queryByText("Redact PDF")).not.toBeInTheDocument();
+    const mergeCard = screen.getByRole("button", { name: /Merge PDF/i });
+    expect(mergeCard).toBeInTheDocument();
+
+    fireEvent.click(mergeCard);
+    expect(screen.getByRole("heading", { name: "Merge PDF" })).toBeInTheDocument();
+    expect(screen.getByText(/Drop files here or click to browse/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Options" })).toBeInTheDocument();
   });
 });
