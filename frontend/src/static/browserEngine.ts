@@ -290,6 +290,10 @@ export async function runStaticJob(
     } else if (tool === "compress") {
       const inp = inputs[0];
       const level = String(options.level || "medium");
+      const rawQ = options.quality;
+      const customQ = rawQ !== undefined && rawQ !== "" && !Number.isNaN(Number(rawQ))
+        ? Math.max(10, Math.min(95, Number(rawQ)))
+        : null;
       meta.before_bytes = inp.blob.size;
       if (inp.mime === "application/pdf") {
         const doc = await PDFDocument.load(await inp.blob.arrayBuffer());
@@ -300,8 +304,15 @@ export async function runStaticJob(
         outName = "compressed.pdf";
       } else {
         const im = await loadImageElement(inp.blob);
-        const maxDim = level === "low" ? 2400 : level === "medium" ? 1600 : 1100;
-        const q = level === "low" ? 0.85 : level === "medium" ? 0.65 : 0.45;
+        const maxDim =
+          customQ !== null
+            ? Math.round(900 + (customQ / 95) * 1800)
+            : level === "low"
+            ? 2400
+            : level === "medium"
+            ? 1600
+            : 1100;
+        const q = customQ !== null ? customQ / 100 : level === "low" ? 0.85 : level === "medium" ? 0.65 : 0.45;
         const scale = Math.min(1, maxDim / Math.max(im.naturalWidth, im.naturalHeight));
         const canvas = document.createElement("canvas");
         canvas.width = Math.max(1, Math.round(im.naturalWidth * scale));
@@ -345,17 +356,71 @@ export async function runStaticJob(
       const text = String(options.text || "CONFIDENTIAL");
       const opacity = Math.max(0.05, Math.min(1, Number(options.opacity ?? 0.25)));
       const angle = Number(options.angle ?? 45);
+      const pos = String(options.position || "center");
+
+      let embeddedImg: Awaited<ReturnType<PDFDocument["embedPng"]>> | null = null;
+      if (inputs.length >= 2) {
+        const wmFile = inputs[1];
+        if (wmFile.mime === "image/jpeg") {
+          embeddedImg = await doc.embedJpg(await wmFile.blob.arrayBuffer());
+        } else if (wmFile.mime === "image/png") {
+          embeddedImg = await doc.embedPng(await wmFile.blob.arrayBuffer());
+        } else {
+          const im = await loadImageElement(wmFile.blob);
+          const c = document.createElement("canvas");
+          c.width = im.naturalWidth;
+          c.height = im.naturalHeight;
+          c.getContext("2d")!.drawImage(im, 0, 0);
+          const pngBlob = await canvasToBlob(c, "image/png");
+          embeddedImg = await doc.embedPng(await pngBlob.arrayBuffer());
+        }
+      }
+
       doc.getPages().forEach((p) => {
         const { width, height } = p.getSize();
-        p.drawText(text, {
-          x: width * 0.25,
-          y: height * 0.45,
-          size: 40,
-          font,
-          color: rgb(0.25, 0.25, 0.25),
-          opacity,
-          rotate: degrees(angle),
-        });
+        if (embeddedImg) {
+          const maxWmW = width * 0.35;
+          const scale = Math.min(1, maxWmW / embeddedImg.width);
+          const wmW = embeddedImg.width * scale;
+          const wmH = embeddedImg.height * scale;
+          const x =
+            pos.endsWith("left")
+              ? 36
+              : pos.endsWith("right")
+              ? width - wmW - 36
+              : (width - wmW) / 2;
+          const y =
+            pos.startsWith("top")
+              ? height - wmH - 36
+              : pos.startsWith("bottom")
+              ? 36
+              : (height - wmH) / 2;
+          p.drawImage(embeddedImg, { x, y, width: wmW, height: wmH, opacity, rotate: degrees(angle) });
+        } else {
+          const fsize = 40;
+          const tw = font.widthOfTextAtSize(text, fsize);
+          const x =
+            pos.endsWith("left")
+              ? 36
+              : pos.endsWith("right")
+              ? Math.max(36, width - tw - 36)
+              : Math.max(36, (width - tw) / 2);
+          const y =
+            pos.startsWith("top")
+              ? height - 72
+              : pos.startsWith("bottom")
+              ? 48
+              : height * 0.45;
+          p.drawText(text, {
+            x,
+            y,
+            size: fsize,
+            font,
+            color: rgb(0.25, 0.25, 0.25),
+            opacity,
+            rotate: degrees(angle),
+          });
+        }
       });
       outBlob = new Blob([new Uint8Array(await doc.save())], { type: "application/pdf" });
     } else if (tool === "edit") {
