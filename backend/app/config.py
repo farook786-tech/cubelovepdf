@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     MAX_FILE_SIZE_MB: int = 100
     FILE_RETENTION_DAYS: int = 5
     DATA_DIR: Path = Path("./data")
-    MODELS_DIR: Path = Path("./models")
+    MODELS_DIR: Path = Path(__file__).resolve().parent.parent.parent / "models"
     FONTS_DIR: Path = Path(__file__).resolve().parent.parent / "fonts"
 
     EDIT_TEXT_MAX_PAGES: int = 50
@@ -19,7 +19,7 @@ class Settings(BaseSettings):
 
     CELERY_BROKER_URL: str = "redis://localhost:6379/0"
     VALKEY_URL: str = "redis://localhost:6379/0"
-    CELERY_TASK_ALWAYS_EAGER: bool = False
+    CELERY_TASK_ALWAYS_EAGER: bool = True
 
     COOKIE_SECURE: bool = False
     CSRF_SECRET: str = "dev-csrf-secret-change-in-prod"

@@ -85,8 +85,10 @@ def pdf_to_word(
 
 
 def _ocr_tables_from_scanned_pdf(input_path: Path) -> list[list[list[str]]]:
-    if not find_tesseract():
+    tess = find_tesseract()
+    if not tess:
         return []
+    pytesseract.pytesseract.tesseract_cmd = tess
     tables: list[list[list[str]]] = []
     doc = pdfium.PdfDocument(str(input_path))
     try:

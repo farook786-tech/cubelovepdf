@@ -15,6 +15,12 @@ def find_soffice() -> str | None:
         found = shutil.which(candidate)
         if found:
             return found
+    for win_path in (
+        Path(r"C:\Program Files\LibreOffice\program\soffice.exe"),
+        Path(r"C:\Program Files (x86)\LibreOffice\program\soffice.exe"),
+    ):
+        if win_path.exists():
+            return str(win_path)
     return None
 
 

@@ -13,7 +13,16 @@ VALID_OCR_LANGS = {"eng", "tam", "eng+tam"}
 
 
 def find_tesseract() -> str | None:
-    return shutil.which("tesseract")
+    found = shutil.which("tesseract")
+    if found:
+        return found
+    for win_path in (
+        Path(r"C:\Program Files\Tesseract-OCR\tesseract.exe"),
+        Path(r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe"),
+    ):
+        if win_path.exists():
+            return str(win_path)
+    return None
 
 
 def ocr_pdf(
@@ -23,8 +32,10 @@ def ocr_pdf(
     progress_cb: Callable[[int, str], None] | None = None,
     cancel_cb: Callable[[], bool] | None = None,
 ) -> dict:
-    if not find_tesseract():
+    tess = find_tesseract()
+    if not tess:
         raise DocumentProcessingError("Tesseract OCR is not installed on this server.")
+    pytesseract.pytesseract.tesseract_cmd = tess
     lang = language if language in VALID_OCR_LANGS else "eng+tam"
 
     try:
