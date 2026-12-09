@@ -28,6 +28,7 @@ export type ToolCategory =
   | "Organize & Pages"
   | "Optimize & Convert"
   | "Image tools"
+  | "Data & Web"
   | "Security & Edit";
 
 export interface ToolDef {
@@ -281,12 +282,52 @@ export const TOOLS: ToolDef[] = [
     minFiles: 1,
     icon: ZoomIn,
   },
+  // Merged CubeNexua Conversion Tools
+  { id: "jpg_to_png", name: "JPG to PNG", description: "Convert JPG images to lossless PNG.", category: "Image tools", accept: ".jpg,.jpeg", multiple: false, minFiles: 1, icon: FileImage, serverOnly: true },
+  { id: "png_to_jpg", name: "PNG to JPG", description: "Convert PNG images to JPG.", category: "Image tools", accept: ".png", multiple: false, minFiles: 1, icon: FileImage, serverOnly: true },
+  { id: "jpg_to_webp", name: "JPG to WebP", description: "Convert JPG images to modern WebP.", category: "Image tools", accept: ".jpg,.jpeg", multiple: false, minFiles: 1, icon: FileImage, serverOnly: true },
+  { id: "png_to_webp", name: "PNG to WebP", description: "Convert PNG images to WebP.", category: "Image tools", accept: ".png", multiple: false, minFiles: 1, icon: FileImage, serverOnly: true },
+  { id: "webp_to_jpg", name: "WebP to JPG", description: "Convert WebP images to JPG.", category: "Image tools", accept: ".webp", multiple: false, minFiles: 1, icon: FileImage, serverOnly: true },
+  { id: "webp_to_png", name: "WebP to PNG", description: "Convert WebP images to PNG.", category: "Image tools", accept: ".webp", multiple: false, minFiles: 1, icon: FileImage, serverOnly: true },
+  { id: "png_to_ico", name: "PNG to ICO", description: "Create multi-size Windows ICO icons from PNG.", category: "Image tools", accept: ".png", multiple: false, minFiles: 1, icon: ImageIcon, serverOnly: true },
+  { id: "tiff_to_jpg", name: "TIFF to JPG", description: "Convert TIFF images to JPG.", category: "Image tools", accept: ".tiff,.tif", multiple: false, minFiles: 1, icon: FileImage, serverOnly: true },
+  { id: "avif_to_jpg", name: "AVIF to JPG", description: "Convert AVIF images to JPG.", category: "Image tools", accept: ".avif", multiple: false, minFiles: 1, icon: FileImage, serverOnly: true },
+  { id: "resize_image", name: "Resize Image", description: "Resize JPG, PNG, or WebP to exact width and height.", category: "Image tools", accept: ".jpg,.jpeg,.png,.webp", multiple: false, minFiles: 1, icon: Crop, serverOnly: true },
+
+  { id: "pdf_to_png", name: "PDF to PNG", description: "Render PDF pages to PNG images (ZIP for many).", category: "Optimize & Convert", accept: ".pdf,application/pdf", multiple: false, minFiles: 1, icon: FileImage, serverOnly: true },
+  { id: "pdf_to_txt", name: "PDF to TXT", description: "Extract plain text from a PDF.", category: "Optimize & Convert", accept: ".pdf,application/pdf", multiple: false, minFiles: 1, icon: FileText, serverOnly: true },
+  { id: "pdf_to_markdown", name: "PDF to Markdown", description: "Convert PDF pages to Markdown.", category: "Optimize & Convert", accept: ".pdf,application/pdf", multiple: false, minFiles: 1, icon: FileText, serverOnly: true },
+  { id: "pdf_to_html", name: "PDF to HTML", description: "Convert PDF text to clean HTML.", category: "Optimize & Convert", accept: ".pdf,application/pdf", multiple: false, minFiles: 1, icon: FileType, serverOnly: true },
+  { id: "pdf_to_pptx", name: "PDF to PowerPoint", description: "Convert PDF pages into PPTX slides.", category: "Optimize & Convert", accept: ".pdf,application/pdf", multiple: false, minFiles: 1, icon: Presentation, serverOnly: true },
+  { id: "docx_to_txt", name: "DOCX to TXT", description: "Extract plain text from Word DOCX.", category: "Optimize & Convert", accept: ".docx", multiple: false, minFiles: 1, icon: FileText, serverOnly: true },
+  { id: "docx_to_html", name: "DOCX to HTML", description: "Convert Word DOCX to semantic HTML.", category: "Optimize & Convert", accept: ".docx", multiple: false, minFiles: 1, icon: FileType, serverOnly: true },
+  { id: "txt_to_pdf", name: "TXT to PDF", description: "Convert plain text files to PDF.", category: "Optimize & Convert", accept: ".txt", multiple: false, minFiles: 1, icon: FileText, serverOnly: true },
+  { id: "txt_to_docx", name: "TXT to DOCX", description: "Convert plain text files to Word DOCX.", category: "Optimize & Convert", accept: ".txt", multiple: false, minFiles: 1, icon: FileText, serverOnly: true },
+  { id: "markdown_to_docx", name: "Markdown to DOCX", description: "Convert Markdown to Word DOCX.", category: "Optimize & Convert", accept: ".md,.markdown", multiple: false, minFiles: 1, icon: FileText, serverOnly: true },
+  { id: "html_to_docx", name: "HTML to DOCX", description: "Convert HTML pages to Word DOCX.", category: "Optimize & Convert", accept: ".html,.htm", multiple: false, minFiles: 1, icon: FileType, serverOnly: true },
+  { id: "html_to_pdf", name: "HTML to PDF", description: "Convert HTML text to PDF.", category: "Optimize & Convert", accept: ".html,.htm", multiple: false, minFiles: 1, icon: FileType, serverOnly: true },
+  { id: "rtf_to_pdf", name: "RTF to PDF", description: "Convert Rich Text Format (.rtf) to PDF.", category: "Optimize & Convert", accept: ".rtf", multiple: false, minFiles: 1, icon: FileText, serverOnly: true },
+
+  { id: "xlsx_to_csv", name: "XLSX to CSV", description: "Export Excel XLSX sheets to CSV.", category: "Data & Web", accept: ".xlsx", multiple: false, minFiles: 1, icon: FileSpreadsheet, serverOnly: true },
+  { id: "csv_to_xlsx", name: "CSV to XLSX", description: "Convert CSV files to Excel XLSX.", category: "Data & Web", accept: ".csv", multiple: false, minFiles: 1, icon: FileSpreadsheet, serverOnly: true },
+  { id: "xls_to_xlsx", name: "XLS to XLSX", description: "Upgrade legacy XLS workbooks to XLSX.", category: "Data & Web", accept: ".xls", multiple: false, minFiles: 1, icon: FileSpreadsheet, serverOnly: true },
+  { id: "csv_to_pdf", name: "CSV to PDF", description: "Render CSV tables as a PDF.", category: "Data & Web", accept: ".csv", multiple: false, minFiles: 1, icon: FileSpreadsheet, serverOnly: true },
+  { id: "xlsx_to_html", name: "XLSX to HTML", description: "Convert Excel XLSX tables to HTML.", category: "Data & Web", accept: ".xlsx", multiple: false, minFiles: 1, icon: FileSpreadsheet, serverOnly: true },
+  { id: "xlsx_to_json", name: "XLSX to JSON", description: "Convert Excel rows to JSON records.", category: "Data & Web", accept: ".xlsx", multiple: false, minFiles: 1, icon: FileSpreadsheet, serverOnly: true },
+  { id: "json_to_xlsx", name: "JSON to XLSX", description: "Convert JSON arrays to Excel XLSX.", category: "Data & Web", accept: ".json", multiple: false, minFiles: 1, icon: FileSpreadsheet, serverOnly: true },
+  { id: "json_to_csv", name: "JSON to CSV", description: "Convert JSON arrays to CSV.", category: "Data & Web", accept: ".json", multiple: false, minFiles: 1, icon: FileType, serverOnly: true },
+  { id: "csv_to_json", name: "CSV to JSON", description: "Convert CSV rows to JSON.", category: "Data & Web", accept: ".csv", multiple: false, minFiles: 1, icon: FileType, serverOnly: true },
+  { id: "xml_to_json", name: "XML to JSON", description: "Convert XML documents to JSON.", category: "Data & Web", accept: ".xml", multiple: false, minFiles: 1, icon: FileType, serverOnly: true },
+  { id: "json_to_xml", name: "JSON to XML", description: "Convert JSON data to XML.", category: "Data & Web", accept: ".json", multiple: false, minFiles: 1, icon: FileType, serverOnly: true },
+  { id: "md_to_html", name: "Markdown to HTML", description: "Render Markdown to HTML.", category: "Data & Web", accept: ".md,.markdown", multiple: false, minFiles: 1, icon: FileType, serverOnly: true },
+  { id: "html_to_md", name: "HTML to Markdown", description: "Extract headings and text from HTML to Markdown.", category: "Data & Web", accept: ".html,.htm", multiple: false, minFiles: 1, icon: FileType, serverOnly: true },
 ];
 
 export const TOOL_CATEGORIES: ToolCategory[] = [
   "Organize & Pages",
   "Optimize & Convert",
   "Image tools",
+  "Data & Web",
   "Security & Edit",
 ];
 

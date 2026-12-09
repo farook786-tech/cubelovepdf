@@ -23,12 +23,22 @@ ALLOWED_MIME_TYPES = {
     "image/webp",
     "image/bmp",
     "image/tiff",
+    "image/x-icon",
+    "image/svg+xml",
+    "image/avif",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     "application/msword",
     "application/vnd.ms-excel",
     "application/vnd.ms-powerpoint",
+    "text/plain",
+    "text/markdown",
+    "text/html",
+    "text/csv",
+    "application/json",
+    "application/xml",
+    "application/rtf",
 }
 
 
@@ -88,9 +98,11 @@ def verify_csrf(request: Request) -> None:
         )
 
 
-def detect_real_mime(data: bytes) -> str:
+def detect_real_mime(data: bytes, filename: str = "") -> str:
     if data[:5] == b"%PDF-":
         return "application/pdf"
+    if data[:5] == b"{\\rtf":
+        return "application/rtf"
     kind = filetype.guess(data[:8192])
     if kind is not None:
         if kind.mime == "application/zip":
@@ -104,6 +116,30 @@ def detect_real_mime(data: bytes) -> str:
         office_mime = _detect_ooxml_mime(data)
         if office_mime:
             return office_mime
+    if data[:4] == b"\x00\x00\x01\x00":
+        return "image/x-icon"
+    # Reject obvious binary/executable headers before text fallback
+    if b"\x00" not in data[:4096]:
+        sample = data[:4096].decode("utf-8", errors="ignore").lstrip().lower()
+        ext = Path(filename).suffix.lower() if filename else ""
+        if "<svg" in sample:
+            return "image/svg+xml"
+        if sample.startswith("<!doctype html") or sample.startswith("<html"):
+            return "text/html"
+        if sample.startswith("<?xml"):
+            return "application/xml"
+        if ext == ".json" and (sample.startswith("{") or sample.startswith("[")):
+            return "application/json"
+        if ext == ".csv":
+            return "text/csv"
+        if ext in (".md", ".markdown"):
+            return "text/markdown"
+        if ext == ".html" or ext == ".htm":
+            return "text/html"
+        if ext == ".xml":
+            return "application/xml"
+        if ext == ".txt":
+            return "text/plain"
     return "application/octet-stream"
 
 

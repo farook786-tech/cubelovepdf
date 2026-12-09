@@ -240,7 +240,7 @@ export function App() {
               </p>
               <div className="hero-pills">
                 <span className="hero-pill">
-                  <Sparkles size={14} color="var(--accent)" aria-hidden="true" /> 22 Document &amp; Image Tools
+                  <Sparkles size={14} color="var(--accent)" aria-hidden="true" /> 58 Document, Image &amp; Data Tools
                 </span>
                 <span className="hero-pill">
                   <ShieldCheck size={14} color="var(--accent)" aria-hidden="true" /> Isolated Browser Sessions

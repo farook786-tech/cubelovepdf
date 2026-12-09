@@ -20,6 +20,7 @@ from app.workers.engines.compress import compress_image, compress_pdf
 from app.workers.engines.convert import images_to_pdf, pdf_to_jpg
 from app.workers.engines.doc_extract import pdf_to_excel, pdf_to_word
 from app.workers.engines.edit_text import apply_pdf_text_edits
+from app.workers.engines.nexua_convert import run_nexua_conversion
 from app.workers.engines.ocr import ocr_pdf
 from app.workers.engines.office import convert_office_to_pdf
 from app.workers.engines.pdf_core import (
@@ -344,7 +345,15 @@ def process_job(self, job_id: str, options: dict[str, Any] | None = None) -> dic
                 )
                 meta["preview_after_id"] = pa_id
         else:
-            raise DocumentProcessingError(f"Unsupported tool: {tool}")
+            final_path, out_ext, out_mime, out_display, meta = run_nexua_conversion(
+                tool=tool,
+                input_path=input_paths[0],
+                output_path=settings.results_dir / result_id,
+                options=options,
+                cancel_cb=cancel_cb,
+            )
+            out_path = final_path
+            out_stored = final_path.name
 
         if cancel_cb():
             if out_path.exists():

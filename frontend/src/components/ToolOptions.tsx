@@ -349,6 +349,31 @@ export const ToolOptionsFields: React.FC<ToolOptionsProps> = ({ toolId, options,
         </>
       )}
 
+      {toolId === "resize_image" && (
+        <>
+          <label className="field">
+            Width (px)
+            <input
+              type="number"
+              min={1}
+              max={12000}
+              value={Number(options.width || 1024)}
+              onChange={(e) => update({ width: Number(e.target.value) })}
+            />
+          </label>
+          <label className="field">
+            Height (px)
+            <input
+              type="number"
+              min={1}
+              max={12000}
+              value={Number(options.height || 1024)}
+              onChange={(e) => update({ height: Number(e.target.value) })}
+            />
+          </label>
+        </>
+      )}
+
       {toolId === "upscale" && (
         <>
           <label className="field">
