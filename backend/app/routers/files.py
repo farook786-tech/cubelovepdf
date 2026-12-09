@@ -15,6 +15,8 @@ from app.security import (
     scan_for_malware,
     verify_csrf,
 )
+from app.workers.engines.edit_text import inspect_pdf_text
+from app.workers.engines.pdf_core import DocumentProcessingError
 
 router = APIRouter(prefix="/api/files", tags=["files"])
 
@@ -129,3 +131,14 @@ def preview_file(file_id: str, request: Request, response: Response) -> FileResp
             "X-Content-Type-Options": "nosniff",
         },
     )
+
+
+@router.get("/{file_id}/text-blocks")
+def get_pdf_text_blocks(file_id: str, request: Request, response: Response) -> dict:
+    rec, path = _resolve_owner_file(file_id, request, response)
+    if rec["mime_type"] != "application/pdf":
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only PDF files are supported.")
+    try:
+        return inspect_pdf_text(path)
+    except DocumentProcessingError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))

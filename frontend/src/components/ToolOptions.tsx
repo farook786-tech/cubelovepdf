@@ -2,12 +2,14 @@ import React from "react";
 import { IS_STATIC_MODE, type UploadedFile } from "../api/client";
 import { PdfPreview } from "./PdfPreview";
 import { PdfEditorCanvas, type EditItem, type RedactBox } from "./PdfEditorCanvas";
+import { TextEditorCanvas, type TextEditOp } from "./TextEditorCanvas";
 
 interface ToolOptionsProps {
   toolId: string;
   files: UploadedFile[];
   options: Record<string, unknown>;
   setOptions: React.Dispatch<React.SetStateAction<Record<string, unknown>>>;
+  onSwitchTool?: (toolId: string) => void;
 }
 
 export const ToolOptionsFields: React.FC<ToolOptionsProps> = ({ toolId, options, setOptions }) => {
@@ -329,6 +331,24 @@ export const ToolOptionsFields: React.FC<ToolOptionsProps> = ({ toolId, options,
         </p>
       )}
 
+      {toolId === "edit_text" && (
+        <>
+          <p style={{ margin: 0, fontSize: "0.86rem", color: "var(--text-secondary)" }}>
+            Click any highlighted text block on the page to edit its text, font size, color, or drag to move it.
+          </p>
+          {Boolean(options.has_signature) && (
+            <label style={{ display: "flex", alignItems: "flex-start", gap: 8, fontSize: "0.85rem", color: "var(--danger)" }}>
+              <input
+                type="checkbox"
+                checked={Boolean(options.confirm_break_signature)}
+                onChange={(e) => update({ confirm_break_signature: e.target.checked })}
+              />
+              I understand editing will invalidate the digital signature.
+            </label>
+          )}
+        </>
+      )}
+
       {toolId === "upscale" && (
         <>
           <label className="field">
@@ -407,6 +427,7 @@ export const ToolWorkspacePreview: React.FC<ToolOptionsProps> = ({
   files,
   options,
   setOptions,
+  onSwitchTool,
 }) => {
   const firstPdf = files.find((f) => f.mime_type === "application/pdf");
   if (!firstPdf) return null;
@@ -420,6 +441,17 @@ export const ToolWorkspacePreview: React.FC<ToolOptionsProps> = ({
       : [...selectedPages, p].sort((a, b) => a - b);
     update({ pages: next });
   };
+
+  if (toolId === "edit_text") {
+    return (
+      <TextEditorCanvas
+        fileId={firstPdf.id}
+        onEditsChange={(edits: TextEditOp[]) => update({ edits })}
+        onSignatureFlag={(hasSig: boolean) => update({ has_signature: hasSig })}
+        onSwitchToOcr={() => onSwitchTool?.("ocr")}
+      />
+    );
+  }
 
   if (toolId === "edit" || toolId === "redact" || toolId === "crop") {
     return (

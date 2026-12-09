@@ -194,3 +194,41 @@ export function previewUrl(fileId: string): string {
   if (IS_STATIC_MODE) return getStaticBlobUrl(fileId);
   return `/api/files/${fileId}/preview`;
 }
+
+export interface TextBlock {
+  id: string;
+  page: number;
+  text: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  fontname: string;
+  size: number;
+  color: string;
+  bold: boolean;
+  italic: boolean;
+  editable: boolean;
+  reason: string;
+}
+
+export interface PdfPageTextInfo {
+  page: number;
+  width: number;
+  height: number;
+  is_scanned: boolean;
+  blocks: TextBlock[];
+}
+
+export interface PdfTextInspection {
+  total_pages: number;
+  has_signature: boolean;
+  has_forms: boolean;
+  pages: PdfPageTextInfo[];
+}
+
+export async function fetchPdfTextBlocks(fileId: string): Promise<PdfTextInspection> {
+  const res = await fetch(`/api/files/${fileId}/text-blocks`, { credentials: "same-origin" });
+  if (!res.ok) throw new Error(await parseError(res));
+  return res.json();
+}

@@ -21,9 +21,11 @@ COPY backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY backend/app/ ./app/
+COPY backend/fonts/ ./fonts/
 COPY models/ /app/models/
 
-ENV MODELS_DIR=/app/models
+ENV MODELS_DIR=/app/models \
+    FONTS_DIR=/app/fonts
 
 RUN mkdir -p /data/uploads /data/results && chown -R appuser:appuser /data /app
 

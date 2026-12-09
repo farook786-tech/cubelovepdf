@@ -36,6 +36,7 @@ SUPPORTED_TOOLS = {
     "pdf_to_jpg",
     "protect",
     "edit",
+    "edit_text",
     "page_numbers",
     "watermark",
     "crop",

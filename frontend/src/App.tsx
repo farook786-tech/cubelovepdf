@@ -16,6 +16,7 @@ import {
 } from "./api/client";
 import { DropZone, formatBytes } from "./components/DropZone";
 import { ComparisonSlider } from "./components/ComparisonSlider";
+import { PdfPreview } from "./components/PdfPreview";
 import { RecentWork } from "./components/RecentWork";
 import { ToolOptionsFields, ToolWorkspacePreview } from "./components/ToolOptions";
 import { TOOL_CATEGORIES, TOOLS, type ToolCategory, type ToolDef } from "./tools/registry";
@@ -182,7 +183,10 @@ export function App() {
   };
 
   const isWideEditor =
-    activeTool?.id === "edit" || activeTool?.id === "crop" || activeTool?.id === "redact";
+    activeTool?.id === "edit" ||
+    activeTool?.id === "edit_text" ||
+    activeTool?.id === "crop" ||
+    activeTool?.id === "redact";
   const stepReady = activeTool ? files.length >= activeTool.minFiles : false;
   const stepDone = job?.status === "done";
 
@@ -357,8 +361,49 @@ export function App() {
                   files={files}
                   options={options}
                   setOptions={setOptions}
+                  onSwitchTool={(tid) => {
+                    const target = TOOLS.find((t) => t.id === tid);
+                    if (target) {
+                      setJob(null);
+                      setError("");
+                      setOptions({});
+                      setActiveTool(target);
+                    }
+                  }}
                 />
               )}
+
+              {activeTool.id === "edit_text" &&
+                job?.status === "done" &&
+                job.result_file_id &&
+                files[0] && (
+                  <div style={{ marginTop: 22 }}>
+                    <strong style={{ fontSize: "0.95rem" }}>
+                      Side-by-side Preview (Original vs. Rendered Output PDF)
+                    </strong>
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+                        gap: 16,
+                        marginTop: 10,
+                      }}
+                    >
+                      <div className="panel" style={{ padding: 12 }}>
+                        <div style={{ fontWeight: 600, fontSize: "0.86rem", marginBottom: 6 }}>
+                          Original PDF
+                        </div>
+                        <PdfPreview fileId={files[0].id} />
+                      </div>
+                      <div className="panel" style={{ padding: 12, borderColor: "var(--accent)" }}>
+                        <div style={{ fontWeight: 600, fontSize: "0.86rem", marginBottom: 6, color: "var(--accent)" }}>
+                          Edited Output PDF
+                        </div>
+                        <PdfPreview fileId={job.result_file_id} />
+                      </div>
+                    </div>
+                  </div>
+                )}
 
               {activeTool.id === "upscale" &&
                 job?.status === "done" &&

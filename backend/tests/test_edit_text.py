@@ -1,0 +1,428 @@
+import io
+
+import pdfplumber
+import pikepdf
+from fastapi.testclient import TestClient
+from PIL import Image
+from reportlab.lib import colors
+from reportlab.lib.utils import ImageReader
+from reportlab.pdfgen import canvas
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle
+
+from tests.conftest import csrf_headers
+
+
+def _upload_pdf(client: TestClient, name: str, data: bytes) -> str:
+    res = client.post(
+        "/api/files/upload",
+        headers=csrf_headers(client),
+        files={"file": (name, io.BytesIO(data), "application/pdf")},
+    )
+    assert res.status_code == 200, res.text
+    return res.json()["id"]
+
+
+def _inspect(client: TestClient, fid: str) -> dict:
+    res = client.get(f"/api/files/{fid}/text-blocks")
+    assert res.status_code == 200, res.text
+    return res.json()
+
+
+def _run_edit_text(client: TestClient, fid: str, edits: list[dict], confirm_sig: bool = False) -> dict:
+    res = client.post(
+        "/api/jobs",
+        headers=csrf_headers(client),
+        json={
+            "tool": "edit_text",
+            "input_file_ids": [fid],
+            "options": {"edits": edits, "confirm_break_signature": confirm_sig},
+        },
+    )
+    assert res.status_code == 200, res.text
+    job_id = res.json()["id"]
+    st = client.get(f"/api/jobs/{job_id}")
+    assert st.status_code == 200
+    return st.json()
+
+
+def test_edit_text_preserves_images_links_bookmarks_and_removes_old_text(client: TestClient):
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf)
+    c.setFont("Helvetica", 14)
+    c.drawString(72, 740, "KEEP_ME_HEADER")
+    c.drawString(72, 700, "OLD_REPLACE_TARGET")
+    img = Image.new("RGB", (30, 30), (200, 40, 40))
+    c.drawImage(ImageReader(img), 72, 600, width=30, height=30)
+    c.linkURL("https://example.internal", (72, 560, 200, 580))
+    c.bookmarkPage("sec1")
+    c.addOutlineEntry("Section 1", "sec1")
+    c.showPage()
+    c.save()
+
+    fid = _upload_pdf(client, "pres.pdf", buf.getvalue())
+    info = _inspect(client, fid)
+    blk = next(b for b in info["pages"][0]["blocks"] if "OLD_REPLACE_TARGET" in b["text"])
+
+    job = _run_edit_text(
+        client,
+        fid,
+        [
+            {
+                "page": 1,
+                "old_text": blk["text"],
+                "new_text": "NEW_UPDATED_TEXT",
+                "orig_x": blk["x"],
+                "orig_y": blk["y"],
+                "orig_width": blk["width"],
+                "orig_height": blk["height"],
+                "new_x": blk["x"],
+                "new_y": blk["y"],
+                "size": blk["size"],
+                "color": "#2563eb",
+                "bold": False,
+                "italic": False,
+            }
+        ],
+    )
+    assert job["status"] == "done", job["message"]
+    dl = client.get(f"/api/files/{job['result_file_id']}/download")
+
+    with pdfplumber.open(io.BytesIO(dl.content)) as p:
+        txt = p.pages[0].extract_text() or ""
+        assert "OLD_REPLACE_TARGET" not in txt
+        assert "NEW_UPDATED_TEXT" in txt
+        assert "KEEP_ME_HEADER" in txt
+        assert len(p.pages[0].images) >= 1
+
+    with pikepdf.open(io.BytesIO(dl.content)) as out_pdf:
+        assert len(out_pdf.pages[0].get("/Annots", [])) >= 1
+        assert "/Outlines" in out_pdf.Root
+
+
+def test_edit_text_tamil_conjuncts_and_english_harfbuzz_subset(client: TestClient):
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf)
+    c.setFont("Helvetica", 14)
+    c.drawString(72, 720, "REPLACE_WITH_TAMIL")
+    c.showPage()
+    c.save()
+
+    fid = _upload_pdf(client, "tamil_target.pdf", buf.getvalue())
+    info = _inspect(client, fid)
+    blk = info["pages"][0]["blocks"][0]
+
+    tamil_mixed = "தமிழ் ஸ்ரீ க்ஷ English"
+    job = _run_edit_text(
+        client,
+        fid,
+        [
+            {
+                "page": 1,
+                "old_text": blk["text"],
+                "new_text": tamil_mixed,
+                "orig_x": blk["x"],
+                "orig_y": blk["y"],
+                "orig_width": blk["width"],
+                "orig_height": blk["height"],
+                "new_x": blk["x"],
+                "new_y": blk["y"],
+                "size": 14,
+                "color": "#111827",
+                "bold": False,
+                "italic": False,
+            }
+        ],
+    )
+    assert job["status"] == "done", job["message"]
+    assert "NotoSansTamil-Regular.ttf" in job["result_meta"]["fallback_fonts"]
+
+    dl = client.get(f"/api/files/{job['result_file_id']}/download")
+    with pdfplumber.open(io.BytesIO(dl.content)) as p:
+        extracted = p.pages[0].extract_text() or ""
+        assert "REPLACE_WITH_TAMIL" not in extracted
+        assert "தமிழ்" in extracted
+        assert "English" in extracted
+
+
+def test_edit_text_table_and_multicolumn(client: TestClient):
+    # Table PDF
+    tbuf = io.BytesIO()
+    doc = SimpleDocTemplate(tbuf)
+    tbl = Table([["Item", "Amount"], ["Alpha", "100"], ["Beta", "200"]])
+    tbl.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 1, colors.black)]))
+    doc.build([tbl])
+    f_tbl = _upload_pdf(client, "table.pdf", tbuf.getvalue())
+    info_tbl = _inspect(client, f_tbl)
+    alpha_blk = next(b for b in info_tbl["pages"][0]["blocks"] if "Alpha" in b["text"])
+    j_tbl = _run_edit_text(
+        client,
+        f_tbl,
+        [
+            {
+                "page": 1,
+                "old_text": alpha_blk["text"],
+                "new_text": "Gamma 999",
+                "orig_x": alpha_blk["x"],
+                "orig_y": alpha_blk["y"],
+                "orig_width": alpha_blk["width"],
+                "orig_height": alpha_blk["height"],
+                "new_x": alpha_blk["x"],
+                "new_y": alpha_blk["y"],
+                "size": alpha_blk["size"],
+                "color": "#111827",
+                "bold": False,
+                "italic": False,
+            }
+        ],
+    )
+    assert j_tbl["status"] == "done"
+    dl_tbl = client.get(f"/api/files/{j_tbl['result_file_id']}/download")
+    with pdfplumber.open(io.BytesIO(dl_tbl.content)) as p:
+        txt = p.pages[0].extract_text() or ""
+        assert "Alpha" not in txt
+        assert "Gamma" in txt
+
+    # Multi-column PDF
+    mbuf = io.BytesIO()
+    mc = canvas.Canvas(mbuf)
+    mc.setFont("Helvetica", 12)
+    mc.drawString(50, 700, "LEFT_COL_OLD")
+    mc.drawString(350, 700, "RIGHT_COL_KEEP")
+    mc.showPage()
+    mc.save()
+    f_col = _upload_pdf(client, "cols.pdf", mbuf.getvalue())
+    info_col = _inspect(client, f_col)
+    left_blk = next(b for b in info_col["pages"][0]["blocks"] if "LEFT_COL_OLD" in b["text"])
+    j_col = _run_edit_text(
+        client,
+        f_col,
+        [
+            {
+                "page": 1,
+                "old_text": left_blk["text"],
+                "new_text": "LEFT_COL_NEW",
+                "orig_x": left_blk["x"],
+                "orig_y": left_blk["y"],
+                "orig_width": left_blk["width"],
+                "orig_height": left_blk["height"],
+                "new_x": left_blk["x"],
+                "new_y": left_blk["y"],
+                "size": 12,
+                "color": "#111827",
+                "bold": False,
+                "italic": False,
+            }
+        ],
+    )
+    assert j_col["status"] == "done"
+    dl_col = client.get(f"/api/files/{j_col['result_file_id']}/download")
+    with pdfplumber.open(io.BytesIO(dl_col.content)) as p:
+        txt = p.pages[0].extract_text() or ""
+        assert "LEFT_COL_OLD" not in txt
+        assert "LEFT_COL_NEW" in txt
+        assert "RIGHT_COL_KEEP" in txt
+
+
+def test_edit_text_invoice_bold_fallback_and_hidden_copies_cleaned(client: TestClient):
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf)
+    c.setFont("Helvetica-Bold", 14)
+    c.drawString(72, 720, "INV_OLD_999")
+    c.showPage()
+    c.save()
+
+    enriched = io.BytesIO()
+    with pikepdf.open(io.BytesIO(buf.getvalue())) as pdf:
+        pdf.docinfo["/Title"] = "Invoice INV_OLD_999"
+        with pdf.open_metadata() as meta:
+            meta["dc:title"] = "INV_OLD_999"
+        with pdf.open_outline() as out:
+            out.root.append(pikepdf.OutlineItem("INV_OLD_999", 0))
+        pdf.save(enriched)
+
+    fid = _upload_pdf(client, "invoice.pdf", enriched.getvalue())
+    info = _inspect(client, fid)
+    blk = info["pages"][0]["blocks"][0]
+    assert blk["bold"] is True
+
+    job = _run_edit_text(
+        client,
+        fid,
+        [
+            {
+                "page": 1,
+                "old_text": blk["text"],
+                "new_text": "INV_NEW_1000",
+                "orig_x": blk["x"],
+                "orig_y": blk["y"],
+                "orig_width": blk["width"],
+                "orig_height": blk["height"],
+                "new_x": blk["x"],
+                "new_y": blk["y"],
+                "size": 14,
+                "color": "#111827",
+                "bold": True,
+                "italic": False,
+            }
+        ],
+    )
+    assert job["status"] == "done"
+    assert "NotoSans-Bold.ttf" in job["result_meta"]["fallback_fonts"]
+    assert "docinfo" in job["result_meta"]["hidden_copies_cleaned"]
+    assert "xmp_metadata" in job["result_meta"]["hidden_copies_cleaned"]
+    assert "bookmarks" in job["result_meta"]["hidden_copies_cleaned"]
+
+    dl = client.get(f"/api/files/{job['result_file_id']}/download")
+    assert b"INV_OLD_999" not in dl.content
+
+
+def test_edit_text_form_xobject_split_tj_and_spacing(client: TestClient):
+    pdf = pikepdf.Pdf.new()
+    page = pdf.add_blank_page(page_size=(595, 842))
+    font_dict = pdf.make_indirect(
+        pikepdf.Dictionary(
+            Type=pikepdf.Name("/Font"),
+            Subtype=pikepdf.Name("/Type1"),
+            BaseFont=pikepdf.Name("/Helvetica"),
+        )
+    )
+    form_xobj = pdf.make_stream(b"BT /F1 14 Tf 1 0 0 1 72 680 Tm (FORM_OLD_TEXT) Tj ET")
+    form_xobj["/Type"] = pikepdf.Name("/XObject")
+    form_xobj["/Subtype"] = pikepdf.Name("/Form")
+    form_xobj["/BBox"] = pikepdf.Array([0, 0, 595, 842])
+    form_xobj["/Resources"] = pikepdf.Dictionary(Font=pikepdf.Dictionary(F1=font_dict))
+
+    page["/Resources"] = pikepdf.Dictionary(
+        Font=pikepdf.Dictionary(F1=font_dict),
+        XObject=pikepdf.Dictionary(FM1=form_xobj),
+    )
+    page.Contents = pdf.make_stream(
+        b"BT /F1 14 Tf 1 Tc 2 Tw 100 Tz 1 0 0 1 72 740 Tm [(SPLIT_) -50 (OLD)] TJ ET\n"
+        b"q 1 0 0 1 0 0 cm /FM1 Do Q"
+    )
+    buf = io.BytesIO()
+    pdf.save(buf)
+
+    fid = _upload_pdf(client, "xobj_tj.pdf", buf.getvalue())
+    info = _inspect(client, fid)
+    edits = []
+    for blk in info["pages"][0]["blocks"]:
+        edits.append(
+            {
+                "page": 1,
+                "old_text": blk["text"],
+                "new_text": "REPLACED_OK",
+                "orig_x": blk["x"],
+                "orig_y": blk["y"],
+                "orig_width": blk["width"],
+                "orig_height": blk["height"],
+                "new_x": blk["x"],
+                "new_y": blk["y"],
+                "size": 14,
+                "color": "#111827",
+                "bold": False,
+                "italic": False,
+            }
+        )
+    job = _run_edit_text(client, fid, edits)
+    assert job["status"] == "done"
+    dl = client.get(f"/api/files/{job['result_file_id']}/download")
+    with pdfplumber.open(io.BytesIO(dl.content)) as p:
+        txt = p.pages[0].extract_text() or ""
+        assert "FORM_OLD_TEXT" not in txt
+        assert "SPLIT_OLD" not in txt
+        assert "REPLACED_OK" in txt
+
+
+def test_edit_text_unmapped_type0_signed_scanned_encrypted_and_damaged(client: TestClient):
+    # 1. Signed PDF blocked by default, allowed with explicit confirmation
+    sbuf = io.BytesIO()
+    sc = canvas.Canvas(sbuf)
+    sc.drawString(72, 720, "SIGNED_DOC_TEXT")
+    sc.showPage()
+    sc.save()
+    sig_stream = io.BytesIO()
+    with pikepdf.open(io.BytesIO(sbuf.getvalue())) as spdf:
+        sig_field = spdf.make_indirect(pikepdf.Dictionary(FT=pikepdf.Name("/Sig"), T="Sig1"))
+        spdf.Root["/AcroForm"] = pikepdf.Dictionary(SigFlags=3, Fields=pikepdf.Array([sig_field]))
+        spdf.save(sig_stream)
+    f_sig = _upload_pdf(client, "signed.pdf", sig_stream.getvalue())
+    info_sig = _inspect(client, f_sig)
+    assert info_sig["has_signature"] is True
+    blk_s = info_sig["pages"][0]["blocks"][0]
+    edit_payload = [
+        {
+            "page": 1,
+            "old_text": blk_s["text"],
+            "new_text": "UNSIGNED_NOW",
+            "orig_x": blk_s["x"],
+            "orig_y": blk_s["y"],
+            "orig_width": blk_s["width"],
+            "orig_height": blk_s["height"],
+            "new_x": blk_s["x"],
+            "new_y": blk_s["y"],
+            "size": 12,
+            "color": "#111827",
+            "bold": False,
+            "italic": False,
+        }
+    ]
+    j_blocked = _run_edit_text(client, f_sig, edit_payload, confirm_sig=False)
+    assert j_blocked["status"] == "failed"
+    assert "signature" in j_blocked["message"].lower()
+
+    j_ok = _run_edit_text(client, f_sig, edit_payload, confirm_sig=True)
+    assert j_ok["status"] == "done"
+
+    # 2. Scanned PDF detection
+    sc_buf = io.BytesIO()
+    sc_can = canvas.Canvas(sc_buf)
+    sc_can.drawImage(ImageReader(Image.new("RGB", (200, 200), (220, 220, 220))), 50, 500)
+    sc_can.showPage()
+    sc_can.save()
+    f_scan = _upload_pdf(client, "scan.pdf", sc_buf.getvalue())
+    info_scan = _inspect(client, f_scan)
+    assert info_scan["pages"][0]["is_scanned"] is True
+
+    # 3. Encrypted PDF
+    ebuf = io.BytesIO()
+    with pikepdf.open(io.BytesIO(sbuf.getvalue())) as epdf:
+        epdf.save(ebuf, encryption=pikepdf.Encryption(owner="pw", user="pw", R=6))
+    f_enc = _upload_pdf(client, "enc.pdf", ebuf.getvalue())
+    res_enc = client.get(f"/api/files/{f_enc}/text-blocks")
+    assert res_enc.status_code == 400
+    assert "password" in res_enc.json()["detail"].lower()
+
+    # 4. Damaged PDF
+    f_bad = _upload_pdf(client, "bad.pdf", b"%PDF-1.4\nbroken content")
+    res_bad = client.get(f"/api/files/{f_bad}/text-blocks")
+    assert res_bad.status_code == 400
+
+    # 5. Type0/CID font lacking ToUnicode -> marked not editable
+    t0_pdf = pikepdf.Pdf.new()
+    p0 = t0_pdf.add_blank_page(page_size=(595, 842))
+    cid_desc = t0_pdf.make_indirect(
+        pikepdf.Dictionary(
+            Type=pikepdf.Name("/Font"),
+            Subtype=pikepdf.Name("/CIDFontType2"),
+            BaseFont=pikepdf.Name("/CustomCID"),
+        )
+    )
+    t0_font = t0_pdf.make_indirect(
+        pikepdf.Dictionary(
+            Type=pikepdf.Name("/Font"),
+            Subtype=pikepdf.Name("/Type0"),
+            BaseFont=pikepdf.Name("/CustomCID"),
+            Encoding=pikepdf.Name("/Identity-H"),
+            DescendantFonts=pikepdf.Array([cid_desc]),
+        )
+    )
+    p0["/Resources"] = pikepdf.Dictionary(Font=pikepdf.Dictionary(F1=t0_font))
+    p0.Contents = t0_pdf.make_stream(b"BT /F1 12 Tf 1 0 0 1 72 720 Tm <00410042> Tj ET")
+    t0_buf = io.BytesIO()
+    t0_pdf.save(t0_buf)
+    f_t0 = _upload_pdf(client, "unmapped_cid.pdf", t0_buf.getvalue())
+    info_t0 = _inspect(client, f_t0)
+    if info_t0["pages"][0]["blocks"]:
+        assert info_t0["pages"][0]["blocks"][0]["editable"] is False
+        assert info_t0["pages"][0]["blocks"][0]["reason"] != ""

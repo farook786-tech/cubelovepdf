@@ -10,7 +10,9 @@ class Settings(BaseSettings):
     FILE_RETENTION_DAYS: int = 5
     DATA_DIR: Path = Path("./data")
     MODELS_DIR: Path = Path("./models")
+    FONTS_DIR: Path = Path(__file__).resolve().parent.parent / "fonts"
 
+    EDIT_TEXT_MAX_PAGES: int = 50
     UPSCALE_MAX_INPUT_PIXELS: int = 25_000_000
     UPSCALE_MAX_OUTPUT_PIXELS: int = 100_000_000
     UPSCALE_MAX_FILES: int = 10

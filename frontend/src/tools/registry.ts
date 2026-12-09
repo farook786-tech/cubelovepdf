@@ -251,6 +251,17 @@ export const TOOLS: ToolDef[] = [
     icon: PenTool,
   },
   {
+    id: "edit_text",
+    name: "Edit PDF Text",
+    description: "Edit or move existing text blocks inside a PDF.",
+    category: "Security & Edit",
+    accept: ".pdf,application/pdf",
+    multiple: false,
+    minFiles: 1,
+    icon: FileText,
+    serverOnly: true,
+  },
+  {
     id: "redact",
     name: "Redact PDF",
     description: "Permanently black out and rasterize sensitive content.",

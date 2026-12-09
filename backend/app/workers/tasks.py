@@ -19,6 +19,7 @@ from app.workers.engines.annotate import add_page_numbers, add_watermark, apply_
 from app.workers.engines.compress import compress_image, compress_pdf
 from app.workers.engines.convert import images_to_pdf, pdf_to_jpg
 from app.workers.engines.doc_extract import pdf_to_excel, pdf_to_word
+from app.workers.engines.edit_text import apply_pdf_text_edits
 from app.workers.engines.ocr import ocr_pdf
 from app.workers.engines.office import convert_office_to_pdf
 from app.workers.engines.pdf_core import (
@@ -281,6 +282,14 @@ def process_job(self, job_id: str, options: dict[str, Any] | None = None) -> dic
                 input_paths[0],
                 out_path,
                 items=list(options.get("items", [])),
+                progress_cb=progress_cb,
+            )
+        elif tool == "edit_text":
+            meta = apply_pdf_text_edits(
+                input_paths[0],
+                out_path,
+                edits=list(options.get("edits", [])),
+                confirm_break_signature=bool(options.get("confirm_break_signature", False)),
                 progress_cb=progress_cb,
             )
         elif tool == "redact":

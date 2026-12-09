@@ -11,6 +11,7 @@ vi.mock("./api/client", () => ({
   cancelJob: vi.fn(),
   deleteJob: vi.fn(),
   subscribeJobEvents: vi.fn(),
+  fetchPdfTextBlocks: vi.fn(),
   downloadUrl: (id: string) => `/api/files/${id}/download`,
   previewUrl: (id: string) => `/api/files/${id}/preview`,
 }));
