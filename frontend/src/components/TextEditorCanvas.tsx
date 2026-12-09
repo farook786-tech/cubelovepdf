@@ -16,6 +16,7 @@ export interface TextEditOp {
   new_y: number;
   size: number;
   color: string;
+  fontname: string;
   bold: boolean;
   italic: boolean;
 }
@@ -129,6 +130,7 @@ export const TextEditorCanvas: React.FC<TextEditorCanvasProps> = ({
         new_y: b.y,
         size: b.size,
         color: b.color,
+        fontname: b.fontname,
         bold: b.bold,
         italic: b.italic,
       };
@@ -195,6 +197,20 @@ export const TextEditorCanvas: React.FC<TextEditorCanvasProps> = ({
             </span>
           ) : (
             <>
+              <span
+                style={{
+                  fontSize: "0.78rem",
+                  fontWeight: 600,
+                  background: "#ffffff",
+                  border: "1px solid #bfdbfe",
+                  color: "var(--accent)",
+                  padding: "3px 8px",
+                  borderRadius: 999,
+                }}
+                title="Identified font from uploaded PDF"
+              >
+                Font: {selectedBlock.fontname}
+              </span>
               <input
                 type="text"
                 aria-label="Edit block text"
@@ -273,6 +289,7 @@ export const TextEditorCanvas: React.FC<TextEditorCanvasProps> = ({
                   new_y: ny,
                   size: prev?.size ?? blk.size,
                   color: prev?.color ?? blk.color,
+                  fontname: blk.fontname,
                   bold: prev?.bold ?? blk.bold,
                   italic: prev?.italic ?? blk.italic,
                 },

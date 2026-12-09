@@ -426,3 +426,56 @@ def test_edit_text_unmapped_type0_signed_scanned_encrypted_and_damaged(client: T
     if info_t0["pages"][0]["blocks"]:
         assert info_t0["pages"][0]["blocks"][0]["editable"] is False
         assert info_t0["pages"][0]["blocks"][0]["reason"] != ""
+
+
+def test_edit_text_identifies_and_matches_embedded_truetype_font(client: TestClient):
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    from app.config import settings
+
+    ttf_path = settings.FONTS_DIR / "NotoSans-Italic.ttf"
+    pdfmetrics.registerFont(TTFont("CustomEmbeddedItalic", str(ttf_path)))
+
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf)
+    c.setFont("CustomEmbeddedItalic", 14)
+    c.drawString(72, 720, "EMBEDDED_FONT_OLD")
+    c.showPage()
+    c.save()
+
+    fid = _upload_pdf(client, "embedded_ttf.pdf", buf.getvalue())
+    info = _inspect(client, fid)
+    blk = info["pages"][0]["blocks"][0]
+    assert "NotoSans-Italic" in blk["fontname"]
+
+    job = _run_edit_text(
+        client,
+        fid,
+        [
+            {
+                "page": 1,
+                "old_text": blk["text"],
+                "new_text": "OLD_FONT_EMBED",
+                "orig_x": blk["x"],
+                "orig_y": blk["y"],
+                "orig_width": blk["width"],
+                "orig_height": blk["height"],
+                "new_x": blk["x"],
+                "new_y": blk["y"],
+                "size": blk["size"],
+                "color": "#111827",
+                "fontname": blk["fontname"],
+                "bold": blk["bold"],
+                "italic": blk["italic"],
+            }
+        ],
+    )
+    assert job["status"] == "done", job["message"]
+    assert any("NotoSans-Italic" in f for f in job["result_meta"]["matched_fonts"])
+    assert job["result_meta"]["fallback_fonts"] == []
+
+    dl = client.get(f"/api/files/{job['result_file_id']}/download")
+    with pdfplumber.open(io.BytesIO(dl.content)) as p:
+        txt = p.pages[0].extract_text() or ""
+        assert "EMBEDDED_FONT_OLD" not in txt
+        assert "OLD_FONT_EMBED" in txt

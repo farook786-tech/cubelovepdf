@@ -492,9 +492,8 @@ def _load_hb_font_bytes(font_path_str: str) -> bytes:
     return Path(font_path_str).read_bytes()
 
 
-def _shape_run_harfbuzz(text: str, font_path: Path) -> tuple[list[tuple[int, int, int, int]], dict[int, str]]:
-    """Shape text with HarfBuzz. Returns ([(gid, x_adv, x_off, y_off)], {gid: unicode_str})."""
-    font_bytes = _load_hb_font_bytes(str(font_path))
+def _shape_run_harfbuzz_bytes(text: str, font_bytes: bytes) -> tuple[list[tuple[int, int, int, int]], dict[int, str]]:
+    """Shape text with HarfBuzz from raw TTF/OTF bytes. Returns ([(gid, x_adv, x_off, y_off)], {gid: unicode_str})."""
     blob = hb.Blob(font_bytes)
     face = hb.Face(blob)
     font = hb.Font(face)
@@ -548,12 +547,12 @@ def _shape_run_harfbuzz(text: str, font_path: Path) -> tuple[list[tuple[int, int
     return shaped, gid_to_uni
 
 
-def _subset_ttf_for_gids(font_path: Path, used_gids: set[int]) -> tuple[bytes, dict[int, int], dict[int, int]]:
+def _subset_ttf_bytes_for_gids(font_bytes: bytes, used_gids: set[int]) -> tuple[bytes, dict[int, int], dict[int, int]]:
     """
-    Subset TTF to only used glyph IDs using fontTools.subset.
+    Subset TTF bytes to only used glyph IDs using fontTools.subset.
     Returns (subset_ttf_bytes, old_gid->new_gid, new_gid->width_1000em).
     """
-    tt = TTFont(str(font_path))
+    tt = TTFont(io.BytesIO(font_bytes))
     upem = tt["head"].unitsPerEm
     orig_order = tt.getGlyphOrder()
     used_names = [orig_order[g] for g in sorted(used_gids) if 0 <= g < len(orig_order)]
@@ -617,7 +616,7 @@ def _build_tounicode_stream(new_gid_to_uni: dict[int, str]) -> bytes:
 
 def _embed_subset_cid_font(
     pdf: pikepdf.Pdf,
-    font_path: Path,
+    font_label: str,
     subset_bytes: bytes,
     widths: dict[int, int],
     new_gid_to_uni: dict[int, str],
@@ -625,7 +624,8 @@ def _embed_subset_cid_font(
     font_stream = pdf.make_stream(subset_bytes)
     font_stream["/Length1"] = len(subset_bytes)
 
-    base_name = f"/CLPDF+{font_path.stem}"
+    safe_label = re.sub(r"[^A-Za-z0-9_-]", "", font_label)[:32] or "Font"
+    base_name = f"/CLPDF+{safe_label}"
     descriptor = pdf.make_indirect(
         pikepdf.Dictionary(
             Type=pikepdf.Name("/FontDescriptor"),
@@ -731,6 +731,44 @@ def _clean_hidden_copies(pdf: pikepdf.Pdf, old_texts: list[str]) -> list[str]:
     return cleaned
 
 
+def _extract_embedded_ttfs(page: pikepdf.Page) -> dict[str, bytes]:
+    """Extract embedded TrueType (/FontFile2) font streams from a page's Font resources."""
+    found: dict[str, bytes] = {}
+    res = page.get("/Resources")
+    if not res or "/Font" not in res:
+        return found
+    for fname in res["/Font"].keys():
+        try:
+            fobj = res["/Font"][fname]
+            base = str(fobj.get("/BaseFont", fname)).lstrip("/").split("+")[-1]
+            desc = fobj.get("/FontDescriptor")
+            if desc is None and "/DescendantFonts" in fobj and len(fobj["/DescendantFonts"]) > 0:
+                desc = fobj["/DescendantFonts"][0].get("/FontDescriptor")
+            if desc is not None and "/FontFile2" in desc:
+                found[base] = bytes(desc["/FontFile2"].read_bytes())
+        except Exception:
+            continue
+    return found
+
+
+def _embedded_font_covers_text(ttf_bytes: bytes, text: str) -> bool:
+    non_space = "".join(ch for ch in text if not ch.isspace())
+    if not non_space:
+        return True
+    try:
+        tt = TTFont(io.BytesIO(ttf_bytes))
+        cmap = tt.getBestCmap()
+        tt.close()
+        if cmap is not None:
+            return all((ord(ch) in cmap) for ch in non_space)
+        # Some PDF generators (e.g., ReportLab) embed TrueType fonts with only a
+        # Mac Roman (1, 0) cmap; verify coverage directly via HarfBuzz shaping.
+        shaped, _ = _shape_run_harfbuzz_bytes(non_space, ttf_bytes)
+        return len(shaped) > 0 and all(gid != 0 for gid, _, _, _ in shaped)
+    except Exception:
+        return False
+
+
 def apply_pdf_text_edits(
     input_path: Path,
     output_path: Path,
@@ -760,6 +798,7 @@ def apply_pdf_text_edits(
                 raise DocumentProcessingError(f"Invalid page number: {p}")
             by_page.setdefault(p, []).append(ed)
 
+        matched_fonts_used: set[str] = set()
         fallback_fonts_used: set[str] = set()
         old_texts_changed: list[str] = []
 
@@ -769,17 +808,18 @@ def apply_pdf_text_edits(
             pw = mb[2] - mb[0]
             ph = mb[3] - mb[1]
             res = page.get("/Resources")
+            embedded_ttfs = _extract_embedded_ttfs(page)
 
             # 1. Surgically remove original text operators from page & Form XObjects
             _strip_text_from_stream(pdf, page, res, ph, pw, page_edits)
 
-            # 2. Group new text runs by Noto font path, shape with HarfBuzz, subset with fontTools
+            # 2. Group new text runs by matched embedded font or Noto fallback, shape with HarfBuzz, subset with fontTools
             if "/Resources" not in page:
                 page["/Resources"] = pikepdf.Dictionary()
             if "/Font" not in page["/Resources"]:
                 page["/Resources"]["/Font"] = pikepdf.Dictionary()
 
-            font_runs: dict[Path, list[dict[str, Any]]] = {}
+            font_runs: dict[str, dict[str, Any]] = {}
             for ed in page_edits:
                 new_text = str(ed.get("new_text", ""))
                 old_text = str(ed.get("old_text", ""))
@@ -787,6 +827,7 @@ def apply_pdf_text_edits(
                     old_texts_changed.append(old_text)
                 if not new_text:
                     continue
+                orig_fontname = str(ed.get("fontname", "")).split("+")[-1]
                 bold = bool(ed.get("bold", False))
                 italic = bool(ed.get("italic", False))
                 font_size = max(6.0, min(float(ed.get("size", 12.0)), 96.0))
@@ -797,11 +838,27 @@ def apply_pdf_text_edits(
 
                 cur_x = x_pt
                 for run_text, _ in _split_script_runs(new_text):
-                    fpath = _select_noto_font(run_text, bold=bold, italic=italic)
-                    fallback_fonts_used.add(fpath.name)
-                    shaped, gid_to_uni = _shape_run_harfbuzz(run_text, fpath)
+                    matched_bytes = None
+                    if orig_fontname:
+                        for emb_name, emb_bytes in embedded_ttfs.items():
+                            if (orig_fontname == emb_name or orig_fontname in emb_name or emb_name in orig_fontname) and _embedded_font_covers_text(emb_bytes, run_text):
+                                matched_bytes = emb_bytes
+                                font_key = f"emb:{emb_name}"
+                                font_label = emb_name
+                                matched_fonts_used.add(emb_name)
+                                break
+
+                    if matched_bytes is None:
+                        fpath = _select_noto_font(run_text, bold=bold, italic=italic)
+                        matched_bytes = _load_hb_font_bytes(str(fpath))
+                        font_key = f"noto:{fpath.name}"
+                        font_label = fpath.stem
+                        fallback_fonts_used.add(fpath.name)
+
+                    shaped, gid_to_uni = _shape_run_harfbuzz_bytes(run_text, matched_bytes)
                     adv_total = sum(s[1] for s in shaped) * (font_size / 1000.0)
-                    font_runs.setdefault(fpath, []).append(
+                    bucket = font_runs.setdefault(font_key, {"bytes": matched_bytes, "label": font_label, "runs": []})
+                    bucket["runs"].append(
                         {
                             "shaped": shaped,
                             "gid_to_uni": gid_to_uni,
@@ -814,7 +871,8 @@ def apply_pdf_text_edits(
                     cur_x += adv_total
 
             overlay_cmds: list[str] = ["q"]
-            for f_idx, (fpath, runs) in enumerate(font_runs.items()):
+            for f_idx, bucket in enumerate(font_runs.values()):
+                runs = bucket["runs"]
                 used_gids = {0}
                 old_gid_to_uni: dict[int, str] = {}
                 for run in runs:
@@ -822,13 +880,13 @@ def apply_pdf_text_edits(
                         used_gids.add(gid)
                     old_gid_to_uni.update(run["gid_to_uni"])
 
-                subset_bytes, old_to_new, widths = _subset_ttf_for_gids(fpath, used_gids)
+                subset_bytes, old_to_new, widths = _subset_ttf_bytes_for_gids(bucket["bytes"], used_gids)
                 new_gid_to_uni = {
                     old_to_new[og]: uni
                     for og, uni in old_gid_to_uni.items()
                     if og in old_to_new and uni
                 }
-                font_dict = _embed_subset_cid_font(pdf, fpath, subset_bytes, widths, new_gid_to_uni)
+                font_dict = _embed_subset_cid_font(pdf, bucket["label"], subset_bytes, widths, new_gid_to_uni)
                 res_name = f"/CLF{page_num}_{f_idx}"
                 page["/Resources"]["/Font"][pikepdf.Name(res_name)] = font_dict
 
@@ -862,6 +920,7 @@ def apply_pdf_text_edits(
 
     return {
         "edited_blocks": len(edits),
+        "matched_fonts": sorted(matched_fonts_used),
         "fallback_fonts": sorted(fallback_fonts_used),
         "hidden_copies_cleaned": hidden_cleaned,
         "warning": " ".join(warnings) if warnings else None,
