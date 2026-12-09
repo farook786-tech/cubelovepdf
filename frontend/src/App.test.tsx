@@ -16,7 +16,7 @@ vi.mock("./api/client", () => ({
   previewUrl: (id: string) => `/api/files/${id}/preview`,
 }));
 
-describe("cubelovepdf redesigned light UI", () => {
+describe("Cube tools redesigned light UI", () => {
   it("renders header, category tabs, search, and opens Merge PDF workspace", async () => {
     render(<App />);
     expect(await screen.findByText(/Processed on our company server/i)).toBeInTheDocument();

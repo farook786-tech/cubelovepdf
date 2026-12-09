@@ -2,7 +2,8 @@ import React from "react";
 import { IS_STATIC_MODE, type UploadedFile } from "../api/client";
 import { PdfPreview } from "./PdfPreview";
 import { PdfEditorCanvas, type EditItem, type RedactBox } from "./PdfEditorCanvas";
-import { TextEditorCanvas, type TextEditOp } from "./TextEditorCanvas";
+import { UnifiedPdfEditor } from "./UnifiedPdfEditor";
+import { type TextEditOp } from "./TextEditorCanvas";
 
 interface ToolOptionsProps {
   toolId: string;
@@ -408,10 +409,10 @@ export const ToolOptionsFields: React.FC<ToolOptionsProps> = ({ toolId, files, o
         </p>
       )}
 
-      {toolId === "edit_text" && (
+      {toolId === "edit" && (
         <>
           <p style={{ margin: 0, fontSize: "0.86rem", color: "var(--text-secondary)" }}>
-            Click any highlighted text block on the page to edit its text, font size, color, or drag to move it.
+            Edit existing text, patch scanned pages, or add new text, images, shapes, highlights, and drawings.
           </p>
           {Boolean(options.has_signature) && (
             <label style={{ display: "flex", alignItems: "flex-start", gap: 8, fontSize: "0.85rem", color: "var(--danger)" }}>
@@ -544,18 +545,18 @@ export const ToolWorkspacePreview: React.FC<ToolOptionsProps> = ({
     update({ pages: next });
   };
 
-  if (toolId === "edit_text") {
+  if (toolId === "edit") {
     return (
-      <TextEditorCanvas
+      <UnifiedPdfEditor
         fileId={firstPdf.id}
-        onEditsChange={(edits: TextEditOp[]) => update({ edits })}
+        onChange={({ edits, items }: { edits: TextEditOp[]; items: EditItem[] }) => update({ edits, items })}
         onSignatureFlag={(hasSig: boolean) => update({ has_signature: hasSig })}
         onSwitchToOcr={() => onSwitchTool?.("ocr")}
       />
     );
   }
 
-  if (toolId === "edit" || toolId === "redact" || toolId === "crop") {
+  if (toolId === "redact" || toolId === "crop") {
     return (
       <PdfEditorCanvas
         fileId={firstPdf.id}

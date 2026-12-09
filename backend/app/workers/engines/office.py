@@ -76,7 +76,7 @@ def convert_office_to_pdf(
             "--invisible",
             "--nodefault",
             "--nofirststartwizard",
-            f"-env:UserInstallation=file://{profile_dir.as_posix()}",
+            f"-env:UserInstallation={profile_dir.resolve().as_uri()}",
             "--convert-to",
             "pdf",
             "--outdir",
@@ -87,8 +87,15 @@ def convert_office_to_pdf(
         env = {
             "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
             "HOME": str(work_dir),
+            "USERPROFILE": str(work_dir),
+            "APPDATA": str(work_dir),
+            "LOCALAPPDATA": str(work_dir),
+            "TEMP": str(work_dir),
+            "TMP": str(work_dir),
             "LANG": "C.UTF-8",
         }
+        if "SYSTEMROOT" in os.environ:
+            env["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
 
         try:
             proc = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=180)
@@ -128,14 +135,25 @@ def convert_libreoffice(input_path: Path, output_path: Path, target_ext: str) ->
             "--invisible",
             "--nodefault",
             "--nofirststartwizard",
-            f"-env:UserInstallation=file://{profile_dir.as_posix()}",
+            f"-env:UserInstallation={profile_dir.resolve().as_uri()}",
             "--convert-to",
             ext,
             "--outdir",
             str(work_dir),
             str(input_path),
         ]
-        env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(work_dir), "LANG": "C.UTF-8"}
+        env = {
+            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+            "HOME": str(work_dir),
+            "USERPROFILE": str(work_dir),
+            "APPDATA": str(work_dir),
+            "LOCALAPPDATA": str(work_dir),
+            "TEMP": str(work_dir),
+            "TMP": str(work_dir),
+            "LANG": "C.UTF-8",
+        }
+        if "SYSTEMROOT" in os.environ:
+            env["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
         proc = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=180)
         if proc.returncode != 0:
             raise DocumentProcessingError("LibreOffice conversion failed.")

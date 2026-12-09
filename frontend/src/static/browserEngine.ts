@@ -595,6 +595,12 @@ export async function runStaticJob(
             font,
             color: rgb(r, g, b),
           });
+        } else if (it.type === "erase") {
+          const w = Number(it.width || 0.2) * pw;
+          const h = Number(it.height || 0.05) * ph;
+          const x = Number(it.x || 0.1) * pw;
+          const y = ph - (Number(it.y || 0.1) * ph + h);
+          p.drawRectangle({ x, y, width: w, height: h, color: rgb(r, g, b) });
         } else if (it.type === "rect" || it.type === "highlight") {
           const w = Number(it.width || 0.2) * pw;
           const h = Number(it.height || 0.05) * ph;

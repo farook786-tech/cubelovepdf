@@ -1,4 +1,5 @@
 import io
+import os
 import shutil
 from pathlib import Path
 from typing import Callable
@@ -10,6 +11,13 @@ import pytesseract
 from app.workers.engines.pdf_core import DocumentProcessingError
 
 VALID_OCR_LANGS = {"eng", "tam", "eng+tam"}
+
+
+def tessdata_config() -> str:
+    local_tess = Path(__file__).resolve().parents[3] / "tessdata"
+    if (local_tess / "eng.traineddata").exists():
+        os.environ["TESSDATA_PREFIX"] = str(local_tess)
+    return ""
 
 
 def find_tesseract() -> str | None:
@@ -54,7 +62,9 @@ def ocr_pdf(
                 raise DocumentProcessingError("Job was cancelled.")
             pil_img = doc[idx].render(scale=2.5).to_pil().convert("RGB")
             try:
-                pdf_bytes = pytesseract.image_to_pdf_or_hocr(pil_img, lang=lang, extension="pdf")
+                pdf_bytes = pytesseract.image_to_pdf_or_hocr(
+                    pil_img, lang=lang, extension="pdf", config=tessdata_config()
+                )
             except pytesseract.TesseractError:
                 raise DocumentProcessingError(f"OCR failed (ensure '{lang}' language data is installed).")
             with pikepdf.open(io.BytesIO(pdf_bytes)) as ocr_page_pdf:

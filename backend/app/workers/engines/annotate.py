@@ -171,10 +171,12 @@ def apply_edit_annotations(
 
             buf = io.BytesIO()
             c = canvas.Canvas(buf, pagesize=(pw, ph))
+            page_pil = None
 
             for item in page_items:
                 kind = item.get("type")
-                r, g, b = _hex_to_rgb(str(item.get("color", "#111827")))
+                raw_color = str(item.get("color", "#111827"))
+                r, g, b = _hex_to_rgb("#ffffff" if raw_color == "auto" else raw_color)
                 c.saveState()
                 if kind == "text":
                     x = float(item.get("x", 0.1)) * pw
@@ -183,6 +185,31 @@ def apply_edit_annotations(
                     c.setFont("Helvetica", font_size)
                     c.setFillColorRGB(r, g, b)
                     c.drawString(x, y - font_size, str(item.get("text", "")))
+                elif kind == "erase":
+                    nx = float(item.get("x", 0.1))
+                    ny = float(item.get("y", 0.1))
+                    nw = float(item.get("width", 0.2))
+                    nh = float(item.get("height", 0.05))
+                    if raw_color == "auto" or bool(item.get("auto_bg", False)):
+                        if page_pil is None:
+                            try:
+                                import pypdfium2 as pdfium
+                                from app.workers.engines.edit_text import sample_page_bg_rgb
+
+                                fdoc = pdfium.PdfDocument(str(input_path))
+                                page_pil = fdoc[idx].render(scale=1.5).to_pil().convert("RGB")
+                                fdoc.close()
+                            except Exception:
+                                page_pil = None
+                        if page_pil is not None:
+                            from app.workers.engines.edit_text import sample_page_bg_rgb
+                            r, g, b = sample_page_bg_rgb(page_pil, nx, ny, nw, nh)
+                    x = nx * pw
+                    w = nw * pw
+                    h = nh * ph
+                    y = ph - (ny * ph + h)
+                    c.setFillColorRGB(r, g, b)
+                    c.rect(x, y, w, h, stroke=0, fill=1)
                 elif kind in ("rect", "highlight"):
                     x = float(item.get("x", 0.1)) * pw
                     w = float(item.get("width", 0.2)) * pw

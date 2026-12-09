@@ -548,3 +548,78 @@ def test_edit_text_multiline_wrap_and_add_new_content(client: TestClient):
         y1 = next(w["top"] for w in words if "LINE_ONE_EXPLICIT" in w["text"])
         y2 = next(w["top"] for w in words if "overflowing." in w["text"])
         assert y2 > y1 + 10
+
+
+def test_unified_edit_combines_text_edits_scanned_ocr_patch_and_annotations(client: TestClient):
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf)
+    c.setFont("Helvetica", 12)
+    c.drawString(72, 720, "UNIFIED_OLD_TEXT")
+    c.showPage()
+    c.save()
+    fid = _upload_pdf(client, "unified.pdf", buf.getvalue())
+    info = _inspect(client, fid)
+    blk = info["pages"][0]["blocks"][0]
+
+    headers = csrf_headers(client)
+    res = client.post(
+        "/api/jobs",
+        json={
+            "tool": "edit",
+            "input_file_ids": [fid],
+            "options": {
+                "edits": [
+                    {
+                        "page": 1,
+                        "old_text": blk["text"],
+                        "new_text": "UNIFIED_NEW_TEXT",
+                        "orig_x": blk["x"],
+                        "orig_y": blk["y"],
+                        "orig_width": blk["width"],
+                        "orig_height": blk["height"],
+                        "new_x": blk["x"],
+                        "new_y": blk["y"],
+                        "size": 12,
+                        "color": "#111827",
+                        "fontname": blk["fontname"],
+                        "bold": False,
+                        "italic": False,
+                    },
+                    {
+                        "page": 1,
+                        "old_text": "SCANNED_OCR_OLD",
+                        "new_text": "SCANNED_OCR_REPLACED",
+                        "orig_x": 0.1,
+                        "orig_y": 0.3,
+                        "orig_width": 0.3,
+                        "orig_height": 0.03,
+                        "new_x": 0.1,
+                        "new_y": 0.3,
+                        "size": 12,
+                        "color": "#111827",
+                        "fontname": "OCR-Matched (NotoSans)",
+                        "bold": False,
+                        "italic": False,
+                        "is_scanned_ocr": True,
+                    },
+                ],
+                "items": [
+                    {"page": 1, "type": "erase", "x": 0.1, "y": 0.5, "width": 0.2, "height": 0.05, "color": "#ffffff"},
+                    {"page": 1, "type": "text", "text": "PATCHED_LABEL", "x": 0.1, "y": 0.5, "fontSize": 12, "color": "#2563eb"},
+                ],
+            },
+        },
+        headers=headers,
+    )
+    assert res.status_code == 200, res.text
+    job = client.get(f"/api/jobs/{res.json()['id']}").json()
+    assert job["status"] == "done", job["message"]
+    assert job["result_meta"]["items_applied"] == 2
+
+    dl = client.get(f"/api/files/{job['result_file_id']}/download")
+    with pdfplumber.open(io.BytesIO(dl.content)) as p:
+        txt = p.pages[0].extract_text() or ""
+        assert "UNIFIED_OLD_TEXT" not in txt
+        assert "UNIFIED_NEW_TEXT" in txt
+        assert "SCANNED_OCR_REPLACED" in txt
+        assert "PATCHED_LABEL" in txt

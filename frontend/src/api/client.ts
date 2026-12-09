@@ -209,6 +209,7 @@ export interface TextBlock {
   bold: boolean;
   italic: boolean;
   editable: boolean;
+  is_scanned_ocr?: boolean;
   reason: string;
 }
 
@@ -224,6 +225,7 @@ export interface PdfTextInspection {
   total_pages: number;
   has_signature: boolean;
   has_forms: boolean;
+  ocr_available?: boolean;
   pages: PdfPageTextInfo[];
 }
 

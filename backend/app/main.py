@@ -23,7 +23,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="cubelovepdf",
+    title="Cube tools",
     version="1.0.0",
     docs_url=None,
     redoc_url=None,

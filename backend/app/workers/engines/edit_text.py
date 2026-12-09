@@ -283,6 +283,66 @@ def inspect_pdf_text(input_path: Path) -> dict[str, Any]:
                 )
 
             is_scanned = len(blocks) == 0 and len(page.images or []) > 0
+            if is_scanned:
+                from app.workers.engines.ocr import find_tesseract, tessdata_config
+                tess = find_tesseract()
+                if tess:
+                    try:
+                        import pypdfium2 as pdfium
+                        import pytesseract
+
+                        pytesseract.pytesseract.tesseract_cmd = tess
+                        fdoc = pdfium.PdfDocument(str(input_path))
+                        try:
+                            pil_img = fdoc[p_idx].render(scale=2.0).to_pil().convert("RGB")
+                            img_w, img_h = pil_img.size
+                            data = pytesseract.image_to_data(
+                                pil_img, lang="eng", output_type=pytesseract.Output.DICT, config=tessdata_config()
+                            )
+                            lines_ocr: dict[tuple[int, int, int], list[int]] = {}
+                            for i_w in range(len(data["text"])):
+                                w_txt = (data["text"][i_w] or "").strip()
+                                if not w_txt:
+                                    continue
+                                key = (
+                                    int(data["block_num"][i_w]),
+                                    int(data["par_num"][i_w]),
+                                    int(data["line_num"][i_w]),
+                                )
+                                lines_ocr.setdefault(key, []).append(i_w)
+                            for o_idx, idxs in enumerate(lines_ocr.values()):
+                                line_txt = " ".join((data["text"][i] or "").strip() for i in idxs).strip()
+                                if not line_txt:
+                                    continue
+                                lx0 = min(int(data["left"][i]) for i in idxs)
+                                ly0 = min(int(data["top"][i]) for i in idxs)
+                                lx1 = max(int(data["left"][i]) + int(data["width"][i]) for i in idxs)
+                                ly1 = max(int(data["top"][i]) + int(data["height"][i]) for i in idxs)
+                                est_pt = max(8.0, min(36.0, round((ly1 - ly0) / 2.0 * 0.82, 1)))
+                                blocks.append(
+                                    {
+                                        "id": f"p{p_idx + 1}_ocr{o_idx}",
+                                        "page": p_idx + 1,
+                                        "text": line_txt,
+                                        "x": max(0.0, lx0 / max(1, img_w)),
+                                        "y": max(0.0, ly0 / max(1, img_h)),
+                                        "width": min(1.0, max(0.01, (lx1 - lx0) / max(1, img_w))),
+                                        "height": min(1.0, max(0.01, (ly1 - ly0) / max(1, img_h))),
+                                        "fontname": "OCR-Matched (NotoSans)",
+                                        "size": est_pt,
+                                        "color": "#111827",
+                                        "bold": False,
+                                        "italic": False,
+                                        "editable": True,
+                                        "is_scanned_ocr": True,
+                                        "reason": "",
+                                    }
+                                )
+                        finally:
+                            fdoc.close()
+                    except Exception:
+                        pass
+
             pages_info.append(
                 {
                     "page": p_idx + 1,
@@ -293,10 +353,13 @@ def inspect_pdf_text(input_path: Path) -> dict[str, Any]:
                 }
             )
 
+    from app.workers.engines.ocr import find_tesseract as _ft
+
     return {
         "total_pages": len(pages_info),
         "has_signature": flags["has_signature"],
         "has_forms": flags["has_forms"],
+        "ocr_available": bool(_ft()),
         "pages": pages_info,
     }
 
@@ -734,6 +797,55 @@ def _clean_hidden_copies(pdf: pikepdf.Pdf, old_texts: list[str]) -> list[str]:
     return cleaned
 
 
+def sample_page_bg_rgb(
+    pil_img: Any,
+    x_norm: float,
+    y_norm: float,
+    w_norm: float,
+    h_norm: float,
+) -> tuple[float, float, float]:
+    """Sample median border pixel RGB (0..1) around a normalized top-left box to match scanned paper color."""
+    try:
+        import numpy as np
+
+        arr = np.asarray(pil_img)
+        ih, iw = arr.shape[:2]
+        x0 = max(0, min(iw - 1, int(x_norm * iw)))
+        y0 = max(0, min(ih - 1, int(y_norm * ih)))
+        x1 = max(x0 + 1, min(iw, int((x_norm + w_norm) * iw)))
+        y1 = max(y0 + 1, min(ih, int((y_norm + h_norm) * ih)))
+
+        pad = 4
+        bx0 = max(0, x0 - pad)
+        by0 = max(0, y0 - pad)
+        bx1 = min(iw, x1 + pad)
+        by1 = min(ih, y1 + pad)
+
+        samples = []
+        if by0 < y0:
+            samples.append(arr[by0:y0, bx0:bx1].reshape(-1, 3))
+        if y1 < by1:
+            samples.append(arr[y1:by1, bx0:bx1].reshape(-1, 3))
+        if bx0 < x0:
+            samples.append(arr[y0:y1, bx0:x0].reshape(-1, 3))
+        if x1 < bx1:
+            samples.append(arr[y0:y1, x1:bx1].reshape(-1, 3))
+
+        if not samples:
+            return (1.0, 1.0, 1.0)
+        border = np.concatenate(samples, axis=0)
+        # Filter toward brighter paper pixels (top 60% luminance) so dark text/lines on border don't tint the patch
+        lum = border.mean(axis=1)
+        thresh = np.percentile(lum, 40)
+        paper = border[lum >= thresh]
+        if len(paper) == 0:
+            paper = border
+        med = np.median(paper, axis=0) / 255.0
+        return (float(med[0]), float(med[1]), float(med[2]))
+    except Exception:
+        return (1.0, 1.0, 1.0)
+
+
 def _extract_embedded_ttfs(page: pikepdf.Page) -> dict[str, bytes]:
     """Extract embedded TrueType (/FontFile2) font streams from a page's Font resources."""
     found: dict[str, bytes] = {}
@@ -813,8 +925,11 @@ def apply_pdf_text_edits(
             res = page.get("/Resources")
             embedded_ttfs = _extract_embedded_ttfs(page)
 
-            # 1. Surgically remove original text operators from page & Form XObjects
-            strip_targets = [ed for ed in page_edits if str(ed.get("old_text", "")).strip()]
+            # 1. Surgically remove original text operators from page & Form XObjects (skip OCR-only scanned blocks)
+            strip_targets = [
+                ed for ed in page_edits
+                if str(ed.get("old_text", "")).strip() and not bool(ed.get("is_scanned_ocr", False))
+            ]
             if strip_targets:
                 _strip_text_from_stream(pdf, page, res, ph, pw, strip_targets)
 
@@ -825,7 +940,28 @@ def apply_pdf_text_edits(
                 page["/Resources"]["/Font"] = pikepdf.Dictionary()
 
             font_runs: dict[str, dict[str, Any]] = {}
+            scanned_patches: list[tuple[float, float, float, float, float, float, float]] = []
+            page_pil = None
             for ed in page_edits:
+                if bool(ed.get("is_scanned_ocr", False)):
+                    if page_pil is None:
+                        try:
+                            import pypdfium2 as pdfium
+                            fdoc = pdfium.PdfDocument(str(input_path))
+                            page_pil = fdoc[page_num - 1].render(scale=1.5).to_pil().convert("RGB")
+                            fdoc.close()
+                        except Exception:
+                            page_pil = None
+                    ox = float(ed.get("orig_x", 0.0))
+                    oy = float(ed.get("orig_y", 0.0))
+                    ow = float(ed.get("orig_width", 0.0))
+                    oh = float(ed.get("orig_height", 0.0))
+                    bg_r, bg_g, bg_b = sample_page_bg_rgb(page_pil, ox, oy, ow, oh) if page_pil is not None else (1.0, 1.0, 1.0)
+                    px0 = mb[0] + ox * pw - 2.0
+                    pw_pt = ow * pw + 4.0
+                    ph_pt = oh * ph + 4.0
+                    py0 = mb[3] - (oy * ph + ph_pt - 2.0)
+                    scanned_patches.append((px0, py0, pw_pt, ph_pt, bg_r, bg_g, bg_b))
                 new_text = str(ed.get("new_text", ""))
                 old_text = str(ed.get("old_text", ""))
                 if old_text and old_text != new_text:
@@ -921,6 +1057,8 @@ def apply_pdf_text_edits(
                         cur_x += adv_total
 
             overlay_cmds: list[str] = ["q"]
+            for px0, py0, pw_pt, ph_pt, bg_r, bg_g, bg_b in scanned_patches:
+                overlay_cmds.append(f"{bg_r:.3f} {bg_g:.3f} {bg_b:.3f} rg {px0:.2f} {py0:.2f} {pw_pt:.2f} {ph_pt:.2f} re f")
             for f_idx, bucket in enumerate(font_runs.values()):
                 runs = bucket["runs"]
                 used_gids = {0}

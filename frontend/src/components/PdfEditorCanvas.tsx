@@ -4,7 +4,7 @@ import { Redo2, Undo2 } from "lucide-react";
 import { previewUrl } from "../api/client";
 
 export interface EditItem {
-  type: "text" | "rect" | "circle" | "highlight" | "draw" | "image";
+  type: "text" | "rect" | "circle" | "highlight" | "draw" | "image" | "erase";
   page: number;
   x?: number;
   y?: number;

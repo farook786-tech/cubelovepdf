@@ -204,7 +204,7 @@ export function App() {
           <span className="brand-mark" aria-hidden="true">
             <FileText size={19} />
           </span>
-          <span className="brand-title">cubelovepdf</span>
+          <span className="brand-title">Cube tools</span>
           <span className="brand-pill">{IS_STATIC_MODE ? "Browser-Only" : "Self-Hosted"}</span>
         </button>
 

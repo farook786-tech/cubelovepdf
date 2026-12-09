@@ -287,12 +287,42 @@ def process_job(self, job_id: str, options: dict[str, Any] | None = None) -> dic
         elif tool == "pdf_to_excel":
             meta = pdf_to_excel(input_paths[0], out_path, progress_cb=progress_cb)
         elif tool == "edit":
-            meta = apply_edit_annotations(
-                input_paths[0],
-                out_path,
-                items=list(options.get("items", [])),
-                progress_cb=progress_cb,
-            )
+            edits_list = list(options.get("edits", []))
+            items_list = list(options.get("items", []))
+            if not edits_list and not items_list:
+                raise DocumentProcessingError("Add at least one text edit, patch, or annotation first.")
+            if edits_list and items_list:
+                tmp_edited = out_path.with_suffix(".text_edited.pdf")
+                meta = apply_pdf_text_edits(
+                    input_paths[0],
+                    tmp_edited,
+                    edits=edits_list,
+                    confirm_break_signature=bool(options.get("confirm_break_signature", False)),
+                    progress_cb=progress_cb,
+                )
+                ann_meta = apply_edit_annotations(
+                    tmp_edited,
+                    out_path,
+                    items=items_list,
+                    progress_cb=progress_cb,
+                )
+                tmp_edited.unlink(missing_ok=True)
+                meta["items_applied"] = ann_meta.get("items", len(items_list))
+            elif edits_list:
+                meta = apply_pdf_text_edits(
+                    input_paths[0],
+                    out_path,
+                    edits=edits_list,
+                    confirm_break_signature=bool(options.get("confirm_break_signature", False)),
+                    progress_cb=progress_cb,
+                )
+            else:
+                meta = apply_edit_annotations(
+                    input_paths[0],
+                    out_path,
+                    items=items_list,
+                    progress_cb=progress_cb,
+                )
         elif tool == "edit_text":
             meta = apply_pdf_text_edits(
                 input_paths[0],
