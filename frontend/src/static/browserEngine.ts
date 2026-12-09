@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts, degrees, rgb } from "pdf-lib";
 import * as pdfjsLib from "pdfjs-dist";
-import { zipSync } from "fflate";
+import { unzipSync, zipSync } from "fflate";
 import type { JobRecord, UploadedFile } from "../api/client";
 
 interface StoredBlob {
@@ -13,15 +13,115 @@ interface StoredBlob {
 const blobStore = new Map<string, StoredBlob>();
 const recentStore: JobRecord[] = [];
 const cancelledJobs = new Set<string>();
+const RECENT_LS_KEY = "cubelovepdf_static_recent_v1";
+const IDB_NAME = "cubelovepdf_static_blobs_v1";
+const IDB_STORE = "blobs";
+let hydrated = false;
+
+function openBlobDb(): Promise<IDBDatabase | null> {
+  if (typeof indexedDB === "undefined") return Promise.resolve(null);
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains(IDB_STORE)) {
+          req.result.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function persistBlobIdb(id: string, blob: Blob, name: string, mime: string): Promise<void> {
+  const db = await openBlobDb();
+  if (!db) return;
+  try {
+    const tx = db.transaction(IDB_STORE, "readwrite");
+    tx.objectStore(IDB_STORE).put({ blob, name, mime }, id);
+  } catch {
+    // ignore quota/private-mode errors
+  }
+}
+
+async function deleteBlobIdb(id: string): Promise<void> {
+  const db = await openBlobDb();
+  if (!db) return;
+  try {
+    const tx = db.transaction(IDB_STORE, "readwrite");
+    tx.objectStore(IDB_STORE).delete(id);
+  } catch {
+    // ignore
+  }
+}
+
+function syncRecentLocalStorage(): void {
+  try {
+    localStorage.setItem(RECENT_LS_KEY, JSON.stringify(recentStore.slice(0, 50)));
+  } catch {
+    // ignore
+  }
+}
+
+async function ensureHydrated(): Promise<void> {
+  if (hydrated) return;
+  hydrated = true;
+  try {
+    const raw = localStorage.getItem(RECENT_LS_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as JobRecord[];
+    const now = Date.now();
+    const valid = parsed.filter((j) => !j.expires_at || new Date(j.expires_at).getTime() > now);
+    recentStore.splice(0, recentStore.length, ...valid);
+    const db = await openBlobDb();
+    if (db) {
+      await Promise.all(
+        valid.map(
+          (j) =>
+            new Promise<void>((resolve) => {
+              if (!j.result_file_id) return resolve();
+              try {
+                const tx = db.transaction(IDB_STORE, "readonly");
+                const req = tx.objectStore(IDB_STORE).get(j.result_file_id);
+                req.onsuccess = () => {
+                  const rec = req.result as { blob: Blob; name: string; mime: string } | undefined;
+                  if (rec?.blob) {
+                    blobStore.set(j.result_file_id!, {
+                      blob: rec.blob,
+                      name: rec.name,
+                      mime: rec.mime,
+                      objectUrl: URL.createObjectURL(rec.blob),
+                    });
+                  }
+                  resolve();
+                };
+                req.onerror = () => resolve();
+              } catch {
+                resolve();
+              }
+            })
+        )
+      );
+    }
+  } catch {
+    // ignore corrupt storage
+  }
+}
 
 function uid(): string {
   return Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
 
-function saveBlob(blob: Blob, name: string, mime: string): string {
+function saveBlob(blob: Blob, name: string, mime: string, persist = false): string {
   const id = uid();
   const objectUrl = URL.createObjectURL(blob);
   blobStore.set(id, { blob, name, mime, objectUrl });
+  if (persist) {
+    void persistBlobIdb(id, blob, name, mime);
+  }
   return id;
 }
 
@@ -30,26 +130,35 @@ export function getStaticBlobUrl(fileId: string): string {
 }
 
 export async function staticUploadFile(file: File): Promise<UploadedFile> {
-  const id = saveBlob(file, file.name, file.type || "application/octet-stream");
-  const now = new Date().toISOString();
+  const id = saveBlob(file, file.name, file.type || "application/octet-stream", false);
+  const now = new Date();
+  const exp = new Date(now.getTime() + 5 * 24 * 60 * 60 * 1000);
   return {
     id,
     display_name: file.name,
     mime_type: file.type || "application/octet-stream",
     size_bytes: file.size,
     storage_kind: "upload",
-    created_at: now,
-    expires_at: now,
+    created_at: now.toISOString(),
+    expires_at: exp.toISOString(),
   };
 }
 
-export function staticGetRecentJobs(): JobRecord[] {
+export async function staticGetRecentJobs(): Promise<JobRecord[]> {
+  await ensureHydrated();
   return [...recentStore];
 }
 
 export function staticDeleteJob(jobId: string): void {
   const idx = recentStore.findIndex((j) => j.id === jobId);
-  if (idx >= 0) recentStore.splice(idx, 1);
+  if (idx >= 0) {
+    const [removed] = recentStore.splice(idx, 1);
+    if (removed?.result_file_id) {
+      blobStore.delete(removed.result_file_id);
+      void deleteBlobIdb(removed.result_file_id);
+    }
+    syncRecentLocalStorage();
+  }
 }
 
 export function staticCancelJob(jobId: string): void {
@@ -556,6 +665,282 @@ export async function runStaticJob(
         outMime = "application/zip";
         outName = `upscaled_${scale}x.zip`;
       }
+    } else if (
+      tool === "jpg_to_png" ||
+      tool === "png_to_jpg" ||
+      tool === "jpg_to_webp" ||
+      tool === "png_to_webp" ||
+      tool === "webp_to_jpg" ||
+      tool === "webp_to_png" ||
+      tool === "avif_to_jpg" ||
+      tool === "svg_to_png"
+    ) {
+      const inp = inputs[0];
+      const im = await loadImageElement(inp.blob);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, im.naturalWidth || 800);
+      canvas.height = Math.max(1, im.naturalHeight || 600);
+      const ctx = canvas.getContext("2d")!;
+      const targetExt = tool.split("_to_")[1];
+      const targetMime =
+        targetExt === "png" ? "image/png" : targetExt === "webp" ? "image/webp" : "image/jpeg";
+      if (targetMime === "image/jpeg") {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+      ctx.drawImage(im, 0, 0, canvas.width, canvas.height);
+      outBlob = await canvasToBlob(canvas, targetMime, 0.92);
+      outMime = targetMime;
+      outName = `${inp.name.replace(/\.[^.]+$/, "")}.${targetExt}`;
+    } else if (tool === "png_to_ico") {
+      const im = await loadImageElement(inputs[0].blob);
+      const size = Math.min(256, Math.max(16, Math.max(im.naturalWidth, im.naturalHeight)));
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      canvas.getContext("2d")!.drawImage(im, 0, 0, size, size);
+      const pngBlob = await canvasToBlob(canvas, "image/png", 1);
+      const pngBytes = new Uint8Array(await pngBlob.arrayBuffer());
+      const ico = new Uint8Array(22 + pngBytes.length);
+      const dv = new DataView(ico.buffer);
+      dv.setUint16(0, 0, true);
+      dv.setUint16(2, 1, true);
+      dv.setUint16(4, 1, true);
+      ico[6] = size === 256 ? 0 : size;
+      ico[7] = size === 256 ? 0 : size;
+      dv.setUint16(10, 1, true);
+      dv.setUint16(12, 32, true);
+      dv.setUint32(14, pngBytes.length, true);
+      dv.setUint32(18, 22, true);
+      ico.set(pngBytes, 22);
+      outBlob = new Blob([ico], { type: "image/x-icon" });
+      outMime = "image/x-icon";
+      outName = `${inputs[0].name.replace(/\.[^.]+$/, "")}.ico`;
+    } else if (tool === "resize_image") {
+      const inp = inputs[0];
+      const im = await loadImageElement(inp.blob);
+      const reqW = Number(options.width || 0);
+      const reqH = Number(options.height || 0);
+      const keep = options.maintain_aspect !== false;
+      let tw = reqW > 0 ? reqW : im.naturalWidth;
+      let th = reqH > 0 ? reqH : im.naturalHeight;
+      if (keep && reqW > 0 && reqH <= 0) {
+        th = Math.max(1, Math.round((im.naturalHeight * reqW) / im.naturalWidth));
+      } else if (keep && reqH > 0 && reqW <= 0) {
+        tw = Math.max(1, Math.round((im.naturalWidth * reqH) / im.naturalHeight));
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(tw));
+      canvas.height = Math.max(1, Math.round(th));
+      const ctx = canvas.getContext("2d")!;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      const targetMime = inp.mime === "image/png" || inp.mime === "image/webp" ? inp.mime : "image/jpeg";
+      if (targetMime === "image/jpeg") {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+      ctx.drawImage(im, 0, 0, canvas.width, canvas.height);
+      outBlob = await canvasToBlob(canvas, targetMime, 0.92);
+      outMime = targetMime;
+      outName = `resized_${inp.name}`;
+    } else if (tool === "pdf_to_png") {
+      const bytes = await inputs[0].blob.arrayBuffer();
+      const doc = await pdfjsLib.getDocument({ data: bytes }).promise;
+      const filesMap: Record<string, Uint8Array> = {};
+      let singleBlob: Blob | null = null;
+      for (let i = 1; i <= doc.numPages; i++) {
+        const page = await doc.getPage(i);
+        const vp = page.getViewport({ scale: 2 });
+        const canvas = document.createElement("canvas");
+        canvas.width = vp.width;
+        canvas.height = vp.height;
+        await page.render({ canvasContext: canvas.getContext("2d")!, viewport: vp }).promise;
+        const b = await canvasToBlob(canvas, "image/png", 1);
+        if (doc.numPages === 1) singleBlob = b;
+        filesMap[`page_${String(i).padStart(3, "0")}.png`] = new Uint8Array(await b.arrayBuffer());
+      }
+      if (singleBlob) {
+        outBlob = singleBlob;
+        outMime = "image/png";
+        outName = "page_1.png";
+      } else {
+        outBlob = new Blob([new Uint8Array(zipSync(filesMap))], { type: "application/zip" });
+        outMime = "application/zip";
+        outName = "pages_png.zip";
+      }
+    } else if (tool === "pdf_to_txt" || tool === "pdf_to_markdown" || tool === "pdf_to_html") {
+      const bytes = await inputs[0].blob.arrayBuffer();
+      const doc = await pdfjsLib.getDocument({ data: bytes }).promise;
+      const pageTexts: string[] = [];
+      for (let i = 1; i <= doc.numPages; i++) {
+        const page = await doc.getPage(i);
+        const tc = await page.getTextContent();
+        const text = tc.items.map((it) => ("str" in it ? it.str : "")).join(" ").replace(/\s+/g, " ").trim();
+        pageTexts.push(text);
+      }
+      if (tool === "pdf_to_txt") {
+        outBlob = new Blob([pageTexts.join("\n\n")], { type: "text/plain;charset=utf-8" });
+        outMime = "text/plain";
+        outName = "extracted.txt";
+      } else if (tool === "pdf_to_markdown") {
+        const md = pageTexts.map((t, idx) => `## Page ${idx + 1}\n\n${t}`).join("\n\n");
+        outBlob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+        outMime = "text/markdown";
+        outName = "extracted.md";
+      } else {
+        const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        const body = pageTexts.map((t, idx) => `<section><h2>Page ${idx + 1}</h2><p>${esc(t)}</p></section>`).join("\n");
+        outBlob = new Blob([`<!doctype html><html><body>${body}</body></html>`], { type: "text/html;charset=utf-8" });
+        outMime = "text/html";
+        outName = "extracted.html";
+      }
+    } else if (tool === "txt_to_pdf" || tool === "csv_to_pdf" || tool === "rtf_to_pdf") {
+      let raw = await inputs[0].blob.text();
+      if (tool === "rtf_to_pdf") {
+        raw = raw
+          .replace(/\\par[d]?/g, "\n")
+          .replace(/\\'([0-9a-fA-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+          .replace(/\\[a-zA-Z]+-?\d* ?/g, "")
+          .replace(/[{}]/g, "");
+      }
+      const doc = await PDFDocument.create();
+      const font = await doc.embedFont(StandardFonts.Helvetica);
+      const fontSize = 11;
+      const lineH = 15;
+      const margin = 48;
+      const pageW = 595;
+      const pageH = 842;
+      let page = doc.addPage([pageW, pageH]);
+      let y = pageH - margin;
+      for (const rawLine of raw.replace(/\r\n/g, "\n").split("\n")) {
+        const safe = rawLine.replace(/[^\x20-\x7E]/g, " ");
+        const chunks = safe.match(/.{1,85}/g) || [""];
+        for (const ch of chunks) {
+          if (y < margin) {
+            page = doc.addPage([pageW, pageH]);
+            y = pageH - margin;
+          }
+          page.drawText(ch, { x: margin, y, size: fontSize, font, color: rgb(0.1, 0.1, 0.1) });
+          y -= lineH;
+        }
+      }
+      outBlob = new Blob([new Uint8Array(await doc.save())], { type: "application/pdf" });
+      outName = `${inputs[0].name.replace(/\.[^.]+$/, "")}.pdf`;
+    } else if (tool === "json_to_csv" || tool === "csv_to_json") {
+      const txt = await inputs[0].blob.text();
+      if (tool === "json_to_csv") {
+        const data = JSON.parse(txt);
+        const rows = Array.isArray(data) ? data : [data];
+        const keys = Array.from(new Set(rows.flatMap((r) => (r && typeof r === "object" ? Object.keys(r) : []))));
+        const escCsv = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+        const lines = [keys.map(escCsv).join(","), ...rows.map((r) => keys.map((k) => escCsv(r?.[k])).join(","))];
+        outBlob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+        outMime = "text/csv";
+        outName = "converted.csv";
+      } else {
+        const lines = txt.replace(/\r\n/g, "\n").split("\n").filter((l) => l.trim());
+        const parseCsvLine = (l: string) => {
+          const out: string[] = [];
+          let cur = "";
+          let inQ = false;
+          for (let i = 0; i < l.length; i++) {
+            const c = l[i];
+            if (c === '"') {
+              if (inQ && l[i + 1] === '"') { cur += '"'; i++; } else inQ = !inQ;
+            } else if (c === "," && !inQ) { out.push(cur); cur = ""; } else cur += c;
+          }
+          out.push(cur);
+          return out;
+        };
+        const headers = parseCsvLine(lines[0] || "");
+        const objs = lines.slice(1).map((l) => {
+          const vals = parseCsvLine(l);
+          const o: Record<string, string> = {};
+          headers.forEach((h, i) => { o[h] = vals[i] ?? ""; });
+          return o;
+        });
+        outBlob = new Blob([JSON.stringify(objs, null, 2)], { type: "application/json;charset=utf-8" });
+        outMime = "application/json";
+        outName = "converted.json";
+      }
+    } else if (tool === "json_to_xml" || tool === "xml_to_json") {
+      const txt = await inputs[0].blob.text();
+      if (tool === "json_to_xml") {
+        const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        const toXml = (val: unknown, tag: string): string => {
+          if (Array.isArray(val)) return val.map((v) => toXml(v, tag)).join("");
+          if (val && typeof val === "object") {
+            const inner = Object.entries(val as Record<string, unknown>).map(([k, v]) => toXml(v, k.replace(/[^a-zA-Z0-9_-]/g, "_"))).join("");
+            return `<${tag}>${inner}</${tag}>`;
+          }
+          return `<${tag}>${esc(String(val ?? ""))}</${tag}>`;
+        };
+        outBlob = new Blob([`<?xml version="1.0" encoding="UTF-8"?>\n${toXml(JSON.parse(txt), "root")}`], { type: "application/xml" });
+        outMime = "application/xml";
+        outName = "converted.xml";
+      } else {
+        const xmlDoc = new DOMParser().parseFromString(txt, "application/xml");
+        const nodeToObj = (el: Element): unknown => {
+          const children = Array.from(el.children);
+          if (children.length === 0) return el.textContent ?? "";
+          const res: Record<string, unknown> = {};
+          for (const ch of children) {
+            const val = nodeToObj(ch);
+            if (ch.tagName in res) {
+              const cur = res[ch.tagName];
+              res[ch.tagName] = Array.isArray(cur) ? [...cur, val] : [cur, val];
+            } else {
+              res[ch.tagName] = val;
+            }
+          }
+          return res;
+        };
+        outBlob = new Blob([JSON.stringify(nodeToObj(xmlDoc.documentElement), null, 2)], { type: "application/json" });
+        outMime = "application/json";
+        outName = "converted.json";
+      }
+    } else if (tool === "md_to_html" || tool === "html_to_md") {
+      const txt = await inputs[0].blob.text();
+      if (tool === "md_to_html") {
+        const html = txt
+          .replace(/^### (.+)$/gm, "<h3>$1</h3>")
+          .replace(/^## (.+)$/gm, "<h2>$1</h2>")
+          .replace(/^# (.+)$/gm, "<h1>$1</h1>")
+          .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+          .replace(/\*(.+?)\*/g, "<em>$1</em>")
+          .replace(/`([^`]+)`/g, "<code>$1</code>")
+          .replace(/\n\n+/g, "</p><p>");
+        outBlob = new Blob([`<!doctype html><html><body><p>${html}</p></body></html>`], { type: "text/html" });
+        outMime = "text/html";
+        outName = "converted.html";
+      } else {
+        const doc = new DOMParser().parseFromString(txt, "text/html");
+        const md = (doc.body.textContent || "").replace(/\n{3,}/g, "\n\n").trim();
+        outBlob = new Blob([md], { type: "text/markdown" });
+        outMime = "text/markdown";
+        outName = "converted.md";
+      }
+    } else if (tool === "docx_to_txt" || tool === "docx_to_html") {
+      const zip = unzipSync(new Uint8Array(await inputs[0].blob.arrayBuffer()));
+      const xmlBytes = zip["word/document.xml"];
+      if (!xmlBytes) throw new Error("Invalid DOCX file (missing word/document.xml).");
+      const xmlText = new TextDecoder().decode(xmlBytes);
+      const xmlDoc = new DOMParser().parseFromString(xmlText, "application/xml");
+      const paras = Array.from(xmlDoc.getElementsByTagName("w:p")).map((p) =>
+        Array.from(p.getElementsByTagName("w:t")).map((t) => t.textContent || "").join("")
+      );
+      if (tool === "docx_to_txt") {
+        outBlob = new Blob([paras.join("\n")], { type: "text/plain;charset=utf-8" });
+        outMime = "text/plain";
+        outName = "document.txt";
+      } else {
+        const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        const html = paras.map((p) => `<p>${esc(p)}</p>`).join("\n");
+        outBlob = new Blob([`<!doctype html><html><body>${html}</body></html>`], { type: "text/html" });
+        outMime = "text/html";
+        outName = "document.html";
+      }
     } else {
       throw new Error("This tool requires the self-hosted server and is not available in browser-only mode.");
     }
@@ -567,7 +952,7 @@ export async function runStaticJob(
       return job;
     }
 
-    const resId = saveBlob(outBlob, outName, outMime);
+    const resId = saveBlob(outBlob, outName, outMime, true);
     job.status = "done";
     job.progress = 100;
     job.message = "Done";
@@ -576,6 +961,7 @@ export async function runStaticJob(
     job.result_size = outBlob.size;
     job.result_mime = outMime;
     job.result_meta = meta;
+    syncRecentLocalStorage();
     onProgress({
       status: "done",
       progress: 100,
