@@ -12,7 +12,7 @@ interface ToolOptionsProps {
   onSwitchTool?: (toolId: string) => void;
 }
 
-export const ToolOptionsFields: React.FC<ToolOptionsProps> = ({ toolId, options, setOptions }) => {
+export const ToolOptionsFields: React.FC<ToolOptionsProps> = ({ toolId, files, options, setOptions }) => {
   const update = (patch: Record<string, unknown>) =>
     setOptions((prev) => ({ ...prev, ...patch }));
 
@@ -93,54 +93,96 @@ export const ToolOptionsFields: React.FC<ToolOptionsProps> = ({ toolId, options,
         </>
       )}
 
-      {toolId === "compress" && (
-        <>
-          <label className="field">
-            Compression level
-            <select
-              value={String(options.level || "medium")}
-              onChange={(e) => {
-                const lvl = e.target.value;
-                const presetQ = lvl === "low" ? 85 : lvl === "high" ? 45 : lvl === "medium" ? 65 : Number(options.quality || 75);
-                update({ level: lvl, quality: presetQ });
-              }}
-            >
-              <option value="low">Low (highest quality)</option>
-              <option value="medium">Medium (recommended)</option>
-              <option value="high">High (smallest size)</option>
-              <option value="custom">Custom quality</option>
-            </select>
-          </label>
-          <label className="field">
-            Quality value (10–95)
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <input
-                type="range"
-                min={10}
-                max={95}
-                value={Number(options.quality ?? (options.level === "low" ? 85 : options.level === "high" ? 45 : 65))}
-                onChange={(e) => update({ level: "custom", quality: Number(e.target.value) })}
-                style={{ flex: 1 }}
-              />
-              <input
-                type="number"
-                min={10}
-                max={95}
-                aria-label="Compression quality value"
-                value={Number(options.quality ?? (options.level === "low" ? 85 : options.level === "high" ? 45 : 65))}
+      {toolId === "compress" && (() => {
+        const inputBytes = files[0]?.size_bytes || 0;
+        const inputKb = inputBytes > 0 ? Math.max(10, Math.round(inputBytes / 1024)) : 2000;
+        const unit = String(options.size_unit || (inputKb >= 1024 ? "MB" : "KB"));
+        const level = String(options.level || "medium");
+        const defaultTargetKb =
+          level === "low"
+            ? Math.max(10, Math.round(inputKb * 0.75))
+            : level === "high"
+            ? Math.max(10, Math.round(inputKb * 0.25))
+            : Math.max(10, Math.round(inputKb * 0.5));
+        const targetKb = Math.max(10, Math.min(inputKb, Number(options.target_kb ?? defaultTargetKb)));
+        const displayVal = unit === "MB" ? Number((targetKb / 1024).toFixed(2)) : targetKb;
+        const minDisplay = unit === "MB" ? 0.05 : 10;
+        const maxDisplay = unit === "MB" ? Math.max(0.1, Number((inputKb / 1024).toFixed(2))) : inputKb;
+        const stepDisplay = unit === "MB" ? 0.05 : 5;
+        const origLabel = inputBytes > 0 ? (inputKb >= 1024 ? `${(inputKb / 1024).toFixed(2)} MB` : `${inputKb} KB`) : "—";
+
+        return (
+          <>
+            <label className="field">
+              Compression level
+              <select
+                value={level}
                 onChange={(e) => {
-                  const val = Math.max(10, Math.min(95, Number(e.target.value) || 10));
-                  update({ level: "custom", quality: val });
+                  const lvl = e.target.value;
+                  const nextKb =
+                    lvl === "low"
+                      ? Math.max(10, Math.round(inputKb * 0.75))
+                      : lvl === "high"
+                      ? Math.max(10, Math.round(inputKb * 0.25))
+                      : lvl === "medium"
+                      ? Math.max(10, Math.round(inputKb * 0.5))
+                      : targetKb;
+                  update({ level: lvl, target_kb: lvl === "target" ? nextKb : undefined });
                 }}
-                style={{ width: 68 }}
-              />
-            </div>
-            <span style={{ fontSize: "0.78rem", color: "var(--muted)" }}>
-              Lower = smaller file · Higher = best look
-            </span>
-          </label>
-        </>
-      )}
+              >
+                <option value="low">Low (highest quality)</option>
+                <option value="medium">Medium (recommended)</option>
+                <option value="high">High (smallest size)</option>
+                <option value="target">Target size (KB / MB)</option>
+              </select>
+            </label>
+            <label className="field">
+              Target file size ({unit})
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <input
+                  type="range"
+                  min={minDisplay}
+                  max={maxDisplay}
+                  step={stepDisplay}
+                  value={displayVal}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    const kb = unit === "MB" ? Math.max(10, Math.round(v * 1024)) : Math.max(10, Math.round(v));
+                    update({ level: "target", target_kb: kb });
+                  }}
+                  style={{ flex: 1 }}
+                />
+                <input
+                  type="number"
+                  min={minDisplay}
+                  max={maxDisplay}
+                  step={stepDisplay}
+                  aria-label="Target file size"
+                  value={displayVal}
+                  onChange={(e) => {
+                    const v = Number(e.target.value) || minDisplay;
+                    const kb = unit === "MB" ? Math.max(10, Math.round(v * 1024)) : Math.max(10, Math.round(v));
+                    update({ level: "target", target_kb: Math.max(10, Math.min(inputKb, kb)) });
+                  }}
+                  style={{ width: 72 }}
+                />
+                <select
+                  aria-label="Size unit"
+                  value={unit}
+                  onChange={(e) => update({ size_unit: e.target.value })}
+                  style={{ width: 64 }}
+                >
+                  <option value="KB">KB</option>
+                  <option value="MB">MB</option>
+                </select>
+              </div>
+              <span style={{ fontSize: "0.78rem", color: "var(--muted)" }}>
+                Target: ≤ {targetKb >= 1024 ? `${(targetKb / 1024).toFixed(2)} MB` : `${targetKb} KB`} · Original: {origLabel}
+              </span>
+            </label>
+          </>
+        );
+      })()}
 
       {toolId === "excel_to_pdf" && (
         <>

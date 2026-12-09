@@ -411,10 +411,16 @@ export async function runStaticJob(
     } else if (tool === "compress") {
       const inp = inputs[0];
       const level = String(options.level || "medium");
+      const rawTkb = options.target_kb;
+      const targetBytes =
+        rawTkb !== undefined && rawTkb !== "" && Number(rawTkb) > 0
+          ? Math.max(2048, Math.round(Number(rawTkb) * 1024))
+          : null;
       const rawQ = options.quality;
-      const customQ = rawQ !== undefined && rawQ !== "" && !Number.isNaN(Number(rawQ))
-        ? Math.max(10, Math.min(95, Number(rawQ)))
-        : null;
+      const customQ =
+        rawQ !== undefined && rawQ !== "" && !Number.isNaN(Number(rawQ))
+          ? Math.max(10, Math.min(95, Number(rawQ)))
+          : null;
       meta.before_bytes = inp.blob.size;
       if (inp.mime === "application/pdf") {
         const doc = await PDFDocument.load(await inp.blob.arrayBuffer());
@@ -425,22 +431,49 @@ export async function runStaticJob(
         outName = "compressed.pdf";
       } else {
         const im = await loadImageElement(inp.blob);
-        const maxDim =
-          customQ !== null
-            ? Math.round(900 + (customQ / 95) * 1800)
-            : level === "low"
-            ? 2400
-            : level === "medium"
-            ? 1600
-            : 1100;
-        const q = customQ !== null ? customQ / 100 : level === "low" ? 0.85 : level === "medium" ? 0.65 : 0.45;
-        const scale = Math.min(1, maxDim / Math.max(im.naturalWidth, im.naturalHeight));
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.max(1, Math.round(im.naturalWidth * scale));
-        canvas.height = Math.max(1, Math.round(im.naturalHeight * scale));
-        canvas.getContext("2d")!.drawImage(im, 0, 0, canvas.width, canvas.height);
         const targetMime = inp.mime === "image/png" ? "image/png" : inp.mime === "image/webp" ? "image/webp" : "image/jpeg";
-        const compressed = await canvasToBlob(canvas, targetMime, q);
+        let compressed: Blob | null = null;
+        if (targetBytes !== null) {
+          let bestUnder: Blob | null = null;
+          let smallest: Blob | null = null;
+          for (const scale of [1.0, 0.85, 0.7, 0.55, 0.4, 0.25]) {
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(32, Math.round(im.naturalWidth * scale));
+            canvas.height = Math.max(32, Math.round(im.naturalHeight * scale));
+            canvas.getContext("2d")!.drawImage(im, 0, 0, canvas.width, canvas.height);
+            let lo = 0.1;
+            let hi = 0.95;
+            for (let step = 0; step < 6; step++) {
+              const mid = (lo + hi) / 2;
+              const b = await canvasToBlob(canvas, targetMime, mid);
+              if (!smallest || b.size < smallest.size) smallest = b;
+              if (b.size <= targetBytes) {
+                if (!bestUnder || b.size > bestUnder.size) bestUnder = b;
+                lo = mid;
+              } else {
+                hi = mid;
+              }
+            }
+            if (bestUnder) break;
+          }
+          compressed = bestUnder || smallest || inp.blob;
+        } else {
+          const maxDim =
+            customQ !== null
+              ? Math.round(900 + (customQ / 95) * 1800)
+              : level === "low"
+              ? 2400
+              : level === "medium"
+              ? 1600
+              : 1100;
+          const q = customQ !== null ? customQ / 100 : level === "low" ? 0.85 : level === "medium" ? 0.65 : 0.45;
+          const scale = Math.min(1, maxDim / Math.max(im.naturalWidth, im.naturalHeight));
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(im.naturalWidth * scale));
+          canvas.height = Math.max(1, Math.round(im.naturalHeight * scale));
+          canvas.getContext("2d")!.drawImage(im, 0, 0, canvas.width, canvas.height);
+          compressed = await canvasToBlob(canvas, targetMime, q);
+        }
         outBlob = compressed.size < inp.blob.size ? compressed : inp.blob;
         outMime = targetMime;
         outName = inp.name;
