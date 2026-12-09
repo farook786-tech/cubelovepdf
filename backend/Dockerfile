@@ -11,7 +11,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     tesseract-ocr-eng \
     tesseract-ocr-tam \
     qpdf \
+    ffmpeg \
+    libgomp1 \
     fonts-dejavu-core \
+    fonts-liberation \
+    fonts-noto-core \
     && rm -rf /var/lib/apt/lists/*
 
 RUN useradd --create-home --uid 10001 appuser
@@ -21,6 +25,7 @@ COPY backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY backend/app/ ./app/
+COPY backend/tests/ ./tests/
 COPY backend/fonts/ ./fonts/
 COPY models/ /app/models/
 
