@@ -102,17 +102,29 @@ export function App() {
 
   const filteredTools = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return TOOLS.filter((t) => {
+    const list = TOOLS.filter((t) => {
       if (!q && activeCategory !== "All" && t.category !== activeCategory) return false;
       if (!q) return true;
       return (
         t.name.toLowerCase().includes(q) ||
         t.id.toLowerCase().includes(q) ||
-        t.description.toLowerCase().includes(q) ||
-        t.category.toLowerCase().includes(q)
+        t.description.toLowerCase().includes(q)
       );
     });
+    if (!q) return list;
+    return [...list].sort((a, b) => {
+      const aName = a.name.toLowerCase().includes(q) ? 0 : 1;
+      const bName = b.name.toLowerCase().includes(q) ? 0 : 1;
+      return aName - bName;
+    });
   }, [search, activeCategory]);
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = { All: TOOLS.length };
+    for (const cat of TOOL_CATEGORIES) counts[cat] = 0;
+    for (const t of TOOLS) counts[t.category] = (counts[t.category] || 0) + 1;
+    return counts;
+  }, []);
 
   const handleFilesSelected = async (list: FileList) => {
     if (!activeTool) return;
@@ -255,95 +267,104 @@ export function App() {
             </div>
           </section>
 
-          <div className="home-controls">
-            <div className="search-box">
-              <Search size={17} className="search-icon" aria-hidden="true" />
-              <input
-                type="text"
-                className="search-input"
-                aria-label="Search tools"
-                placeholder="Search tools (e.g. merge, compress, OCR)..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-              {search && (
-                <button
-                  type="button"
-                  className="search-clear"
-                  aria-label="Clear search"
-                  onClick={() => setSearch("")}
-                >
-                  <X size={15} />
-                </button>
-              )}
-            </div>
-
-            <div className="category-tabs" role="tablist" aria-label="Tool categories">
+          <div className="home-layout">
+            <aside className="category-sidebar" role="tablist" aria-label="Tool categories">
+              <div className="sidebar-title">Categories</div>
               {(["All", ...TOOL_CATEGORIES] as const).map((cat) => (
                 <button
                   key={cat}
                   type="button"
                   role="tab"
                   aria-selected={!search.trim() && activeCategory === cat}
-                  className={`tab-btn ${!search.trim() && activeCategory === cat ? "active" : ""}`}
+                  className={`sidebar-btn ${!search.trim() && activeCategory === cat ? "active" : ""}`}
                   onClick={() => {
                     setSearch("");
                     setActiveCategory(cat);
                   }}
                 >
-                  {cat}
+                  <span>{cat}</span>
+                  <span className="sidebar-count">{categoryCounts[cat] ?? 0}</span>
                 </button>
               ))}
-            </div>
-          </div>
+            </aside>
 
-          {filteredTools.length === 0 ? (
-            <div className="empty-state">
-              <p style={{ margin: "0 0 10px" }}>No tools match "{search}".</p>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => {
-                  setSearch("");
-                  setActiveCategory("All");
-                }}
-              >
-                Show all tools
-              </button>
-            </div>
-          ) : (
-            <div className="tool-grid">
-              {filteredTools.map((tool) => {
-                const Icon = tool.icon;
-                const disabledInStatic = IS_STATIC_MODE && tool.serverOnly;
-                return (
+            <div className="home-main">
+              <div className="home-controls">
+                <div className="search-box">
+                  <Search size={17} className="search-icon" aria-hidden="true" />
+                  <input
+                    type="text"
+                    className="search-input"
+                    aria-label="Search tools"
+                    placeholder="Search tools (e.g. merge, compress, OCR, edit)..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                  {search && (
+                    <button
+                      type="button"
+                      className="search-clear"
+                      aria-label="Clear search"
+                      onClick={() => setSearch("")}
+                    >
+                      <X size={15} />
+                    </button>
+                  )}
+                </div>
+                <span className="results-count">
+                  Showing {filteredTools.length} {filteredTools.length === 1 ? "tool" : "tools"}
+                </span>
+              </div>
+
+              {filteredTools.length === 0 ? (
+                <div className="empty-state">
+                  <p style={{ margin: "0 0 10px" }}>No tools match "{search}".</p>
                   <button
-                    key={tool.id}
                     type="button"
-                    className="tool-card"
-                    disabled={disabledInStatic}
-                    style={disabledInStatic ? { opacity: 0.55, cursor: "not-allowed" } : undefined}
+                    className="btn btn-sm"
                     onClick={() => {
-                      if (disabledInStatic) return;
-                      resetToolWorkspace();
-                      setActiveTool(tool);
+                      setSearch("");
+                      setActiveCategory("All");
                     }}
                   >
-                    <div className="tool-card-top">
-                      <span className="tool-card-icon" aria-hidden="true">
-                        <Icon size={21} />
-                      </span>
-                      <span className="tool-card-cat">
-                        {disabledInStatic ? "Server Only" : tool.category.split(" ")[0]}
-                      </span>
-                    </div>
-                    <span className="tool-card-name">{tool.name}</span>
-                    <span className="tool-card-desc">{tool.description}</span>
+                    Show all tools
                   </button>
-                );
-              })}
+                </div>
+              ) : (
+                <div className="tool-grid">
+                  {filteredTools.map((tool) => {
+                    const Icon = tool.icon;
+                    const disabledInStatic = IS_STATIC_MODE && tool.serverOnly;
+                    return (
+                      <button
+                        key={tool.id}
+                        type="button"
+                        className="tool-card"
+                        disabled={disabledInStatic}
+                        style={disabledInStatic ? { opacity: 0.55, cursor: "not-allowed" } : undefined}
+                        onClick={() => {
+                          if (disabledInStatic) return;
+                          resetToolWorkspace();
+                          setActiveTool(tool);
+                        }}
+                      >
+                        <div className="tool-card-top">
+                          <span className="tool-card-icon" aria-hidden="true">
+                            <Icon size={21} />
+                          </span>
+                          <span className="tool-card-cat">
+                            {disabledInStatic ? "Server Only" : tool.category.split(" ")[0]}
+                          </span>
+                        </div>
+                        <span className="tool-card-name">{tool.name}</span>
+                        <span className="tool-card-desc">{tool.description}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
-          )}
+          </div>
         </main>
       ) : (
         <main>

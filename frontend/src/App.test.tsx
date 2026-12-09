@@ -20,13 +20,17 @@ describe("Cube tools redesigned light UI", () => {
   it("renders header, category tabs, search, and opens Merge PDF workspace", async () => {
     render(<App />);
     expect(await screen.findByText(/Processed on our company server/i)).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "All" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Organize & Pages" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Image tools" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /^All\b/i })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /^Organize & Pages\b/i })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /^Image tools\b/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Upscale Image/i })).toBeInTheDocument();
 
     const search = screen.getByLabelText("Search tools");
-    fireEvent.click(screen.getByRole("tab", { name: "Image tools" }));
+    fireEvent.change(search, { target: { value: "edit" } });
+    expect(screen.getByRole("button", { name: /Edit PDF/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Protect PDF/i })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: /Image tools/i }));
     fireEvent.change(search, { target: { value: "merge" } });
     const mergeCard = screen.getByRole("button", { name: /Merge PDF/i });
     expect(mergeCard).toBeInTheDocument();
