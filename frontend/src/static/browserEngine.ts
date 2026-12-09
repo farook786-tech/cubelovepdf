@@ -195,6 +195,16 @@ function parseRanges(spec: string, total: number): number[][] {
   return groups;
 }
 
+async function readBlobText(blob: Blob): Promise<string> {
+  if (typeof blob.text === "function") return blob.text();
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ""));
+    reader.onerror = () => reject(new Error("Could not read file text."));
+    reader.readAsText(blob);
+  });
+}
+
 async function loadImageElement(blob: Blob): Promise<HTMLImageElement> {
   const url = URL.createObjectURL(blob);
   try {
@@ -226,7 +236,9 @@ export async function runStaticJob(
   onProgress: (ev: Partial<JobRecord>) => void
 ): Promise<JobRecord> {
   const jobId = uid();
-  const now = new Date().toISOString();
+  const nowDate = new Date();
+  const now = nowDate.toISOString();
+  const exp = new Date(nowDate.getTime() + 5 * 24 * 60 * 60 * 1000).toISOString();
   const job: JobRecord = {
     id: jobId,
     tool,
@@ -237,7 +249,7 @@ export async function runStaticJob(
     result_file_id: null,
     result_meta: {},
     created_at: now,
-    expires_at: now,
+    expires_at: exp,
   };
   recentStore.unshift(job);
   onProgress({ status: "processing", progress: 15, message: "Processing in browser..." });
@@ -796,7 +808,7 @@ export async function runStaticJob(
         outName = "extracted.html";
       }
     } else if (tool === "txt_to_pdf" || tool === "csv_to_pdf" || tool === "rtf_to_pdf") {
-      let raw = await inputs[0].blob.text();
+      let raw = await readBlobText(inputs[0].blob);
       if (tool === "rtf_to_pdf") {
         raw = raw
           .replace(/\\par[d]?/g, "\n")
@@ -828,7 +840,7 @@ export async function runStaticJob(
       outBlob = new Blob([new Uint8Array(await doc.save())], { type: "application/pdf" });
       outName = `${inputs[0].name.replace(/\.[^.]+$/, "")}.pdf`;
     } else if (tool === "json_to_csv" || tool === "csv_to_json") {
-      const txt = await inputs[0].blob.text();
+      const txt = await readBlobText(inputs[0].blob);
       if (tool === "json_to_csv") {
         const data = JSON.parse(txt);
         const rows = Array.isArray(data) ? data : [data];
@@ -865,7 +877,7 @@ export async function runStaticJob(
         outName = "converted.json";
       }
     } else if (tool === "json_to_xml" || tool === "xml_to_json") {
-      const txt = await inputs[0].blob.text();
+      const txt = await readBlobText(inputs[0].blob);
       if (tool === "json_to_xml") {
         const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
         const toXml = (val: unknown, tag: string): string => {
@@ -901,7 +913,7 @@ export async function runStaticJob(
         outName = "converted.json";
       }
     } else if (tool === "md_to_html" || tool === "html_to_md") {
-      const txt = await inputs[0].blob.text();
+      const txt = await readBlobText(inputs[0].blob);
       if (tool === "md_to_html") {
         const html = txt
           .replace(/^### (.+)$/gm, "<h3>$1</h3>")
