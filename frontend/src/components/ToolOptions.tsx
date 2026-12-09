@@ -94,17 +94,52 @@ export const ToolOptionsFields: React.FC<ToolOptionsProps> = ({ toolId, options,
       )}
 
       {toolId === "compress" && (
-        <label className="field">
-          Compression level
-          <select
-            value={String(options.level || "medium")}
-            onChange={(e) => update({ level: e.target.value })}
-          >
-            <option value="low">Low (highest quality)</option>
-            <option value="medium">Medium (recommended)</option>
-            <option value="high">High (smallest size)</option>
-          </select>
-        </label>
+        <>
+          <label className="field">
+            Compression level
+            <select
+              value={String(options.level || "medium")}
+              onChange={(e) => {
+                const lvl = e.target.value;
+                const presetQ = lvl === "low" ? 85 : lvl === "high" ? 45 : lvl === "medium" ? 65 : Number(options.quality || 75);
+                update({ level: lvl, quality: presetQ });
+              }}
+            >
+              <option value="low">Low (highest quality)</option>
+              <option value="medium">Medium (recommended)</option>
+              <option value="high">High (smallest size)</option>
+              <option value="custom">Custom quality</option>
+            </select>
+          </label>
+          <label className="field">
+            Quality value (10–95)
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <input
+                type="range"
+                min={10}
+                max={95}
+                value={Number(options.quality ?? (options.level === "low" ? 85 : options.level === "high" ? 45 : 65))}
+                onChange={(e) => update({ level: "custom", quality: Number(e.target.value) })}
+                style={{ flex: 1 }}
+              />
+              <input
+                type="number"
+                min={10}
+                max={95}
+                aria-label="Compression quality value"
+                value={Number(options.quality ?? (options.level === "low" ? 85 : options.level === "high" ? 45 : 65))}
+                onChange={(e) => {
+                  const val = Math.max(10, Math.min(95, Number(e.target.value) || 10));
+                  update({ level: "custom", quality: val });
+                }}
+                style={{ width: 68 }}
+              />
+            </div>
+            <span style={{ fontSize: "0.78rem", color: "var(--muted)" }}>
+              Lower = smaller file · Higher = best look
+            </span>
+          </label>
+        </>
       )}
 
       {toolId === "excel_to_pdf" && (

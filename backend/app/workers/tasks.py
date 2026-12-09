@@ -187,12 +187,15 @@ def process_job(self, job_id: str, options: dict[str, Any] | None = None) -> dic
             )
         elif tool == "compress":
             level = str(options.get("level", "medium"))
+            raw_q = options.get("quality")
+            quality = int(raw_q) if raw_q is not None and str(raw_q).strip() != "" else None
             first_mime = input_records[0]["mime_type"]
             if first_mime == "application/pdf":
                 meta = compress_pdf(
                     input_paths[0],
                     out_path,
                     level=level,
+                    quality=quality,
                     progress_cb=progress_cb,
                     cancel_cb=cancel_cb,
                 )
@@ -202,6 +205,7 @@ def process_job(self, job_id: str, options: dict[str, Any] | None = None) -> dic
                     out_path,
                     mime_type=first_mime,
                     level=level,
+                    quality=quality,
                     progress_cb=progress_cb,
                 )
         elif tool == "word_to_pdf":

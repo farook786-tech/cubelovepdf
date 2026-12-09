@@ -15,14 +15,26 @@ LEVEL_CONFIG = {
 }
 
 
+def _resolve_compress_cfg(level: str, quality: int | None) -> dict:
+    cfg = dict(LEVEL_CONFIG.get(level, LEVEL_CONFIG["medium"]))
+    if quality is not None:
+        q = max(10, min(95, int(quality)))
+        cfg["jpg_quality"] = q
+        cfg["webp_quality"] = q
+        cfg["max_dim"] = int(900 + (q / 95.0) * 1800)
+        cfg["custom_quality"] = q
+    return cfg
+
+
 def compress_image(
     input_path: Path,
     output_path: Path,
     mime_type: str,
     level: str = "medium",
+    quality: int | None = None,
     progress_cb: Callable[[int, str], None] | None = None,
 ) -> dict:
-    cfg = LEVEL_CONFIG.get(level, LEVEL_CONFIG["medium"])
+    cfg = _resolve_compress_cfg(level, quality)
     before_bytes = input_path.stat().st_size
 
     try:
@@ -39,7 +51,11 @@ def compress_image(
                     work = work.convert("RGB")
                 work.save(buf, format="JPEG", quality=cfg["jpg_quality"], optimize=True)
             elif mime_type == "image/png":
-                if level in ("medium", "high"):
+                if "custom_quality" in cfg:
+                    if cfg["custom_quality"] < 80:
+                        colors = max(32, min(256, int(cfg["custom_quality"] * 3.2)))
+                        work = work.convert("P", palette=Image.Palette.ADAPTIVE, colors=colors)
+                elif level in ("medium", "high"):
                     colors = 256 if level == "medium" else 128
                     work = work.convert("P", palette=Image.Palette.ADAPTIVE, colors=colors)
                 work.save(buf, format="PNG", optimize=True, compress_level=9)
@@ -76,10 +92,11 @@ def compress_pdf(
     input_path: Path,
     output_path: Path,
     level: str = "medium",
+    quality: int | None = None,
     progress_cb: Callable[[int, str], None] | None = None,
     cancel_cb: Callable[[], bool] | None = None,
 ) -> dict:
-    cfg = LEVEL_CONFIG.get(level, LEVEL_CONFIG["medium"])
+    cfg = _resolve_compress_cfg(level, quality)
     before_bytes = input_path.stat().st_size
     tmp_path = output_path.with_suffix(".tmp.pdf")
 

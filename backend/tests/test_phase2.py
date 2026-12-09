@@ -105,6 +105,11 @@ def test_compress_image_and_pdf_never_larger(client: TestClient):
     meta = j_comp_jpg["result_meta"]
     assert meta["after_bytes"] <= meta["before_bytes"]
 
+    # Custom quality value
+    j_custom_q = _run_job(client, "compress", [f_jpg], {"level": "custom", "quality": 30})
+    assert j_custom_q["status"] == "done"
+    assert j_custom_q["result_meta"]["after_bytes"] < j_custom_q["result_meta"]["before_bytes"]
+
     # PDF with embedded image
     pdf_bytes = make_sample_pdf(["Compressed PDF test"])
     f_pdf = _upload(client, "sample.pdf", pdf_bytes, "application/pdf")
