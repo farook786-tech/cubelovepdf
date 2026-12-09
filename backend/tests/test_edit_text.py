@@ -623,3 +623,89 @@ def test_unified_edit_combines_text_edits_scanned_ocr_patch_and_annotations(clie
         assert "UNIFIED_NEW_TEXT" in txt
         assert "SCANNED_OCR_REPLACED" in txt
         assert "PATCHED_LABEL" in txt
+
+
+def test_scanned_pdf_foxit_style_ocr_detection_and_edit(client: TestClient):
+    from PIL import Image, ImageDraw, ImageFont
+    from reportlab.lib.utils import ImageReader
+    from app.config import settings
+    from app.workers.engines.ocr import find_tesseract
+
+    if not find_tesseract():
+        pytest.skip("Tesseract not installed")
+
+    # Render a scanned image-only PDF with blue heading and a 2-column line
+    img = Image.new("RGB", (1200, 900), (246, 246, 244))
+    draw = ImageDraw.Draw(img)
+    font_bold = ImageFont.truetype(str(settings.FONTS_DIR / "NotoSans-Bold.ttf"), 38)
+    font_reg = ImageFont.truetype(str(settings.FONTS_DIR / "NotoSans-Regular.ttf"), 28)
+    draw.text((80, 90), "TECHNICAL REPORT", fill=(25, 80, 200), font=font_bold)
+    draw.text((80, 220), "Project Name", fill=(20, 20, 20), font=font_reg)
+    draw.text((520, 220), "Hospital Building", fill=(20, 20, 20), font=font_reg)
+
+    ibuf = io.BytesIO()
+    img.save(ibuf, format="PNG")
+    ibuf.seek(0)
+
+    pbuf = io.BytesIO()
+    c = canvas.Canvas(pbuf, pagesize=(600, 450))
+    c.drawImage(ImageReader(ibuf), 0, 0, width=600, height=450)
+    c.showPage()
+    c.save()
+
+    fid = _upload_pdf(client, "scanned_scan.pdf", pbuf.getvalue())
+    info = _inspect(client, fid)
+    assert info["ocr_available"] is True
+    assert info["pages"][0]["is_scanned"] is True
+    blocks = info["pages"][0]["blocks"]
+    assert len(blocks) >= 3
+    assert all(b["is_scanned_ocr"] is True and b["editable"] is True for b in blocks)
+
+    # Column splitting: "Project Name" and "Hospital Building" should be separate blocks
+    hosp_blk = next(b for b in blocks if "Hospital" in b["text"])
+    assert "Project" not in hosp_blk["text"]
+
+    # Blue heading color should be detected as bluish (B > R)
+    head_blk = next(b for b in blocks if "TECHNICAL" in b["text"])
+    r_h = int(head_blk["color"][1:3], 16)
+    b_h = int(head_blk["color"][5:7], 16)
+    assert b_h > r_h + 40
+
+    headers = csrf_headers(client)
+    res = client.post(
+        "/api/jobs",
+        json={
+            "tool": "edit",
+            "input_file_ids": [fid],
+            "options": {
+                "edits": [
+                    {
+                        "page": 1,
+                        "old_text": hosp_blk["text"],
+                        "new_text": "District Medical Center",
+                        "orig_x": hosp_blk["x"],
+                        "orig_y": hosp_blk["y"],
+                        "orig_width": hosp_blk["width"],
+                        "orig_height": hosp_blk["height"],
+                        "new_x": hosp_blk["x"],
+                        "new_y": hosp_blk["y"],
+                        "size": hosp_blk["size"],
+                        "color": hosp_blk["color"],
+                        "fontname": hosp_blk["fontname"],
+                        "bold": hosp_blk["bold"],
+                        "italic": False,
+                        "is_scanned_ocr": True,
+                    }
+                ],
+                "items": [],
+            },
+        },
+        headers=headers,
+    )
+    assert res.status_code == 200, res.text
+    job = client.get(f"/api/jobs/{res.json()['id']}").json()
+    assert job["status"] == "done", job["message"]
+    dl = client.get(f"/api/files/{job['result_file_id']}/download")
+    with pdfplumber.open(io.BytesIO(dl.content)) as p:
+        txt = p.pages[0].extract_text() or ""
+        assert "District Medical Center" in txt

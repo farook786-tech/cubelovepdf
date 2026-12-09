@@ -288,21 +288,38 @@ def inspect_pdf_text(input_path: Path) -> dict[str, Any]:
                 tess = find_tesseract()
                 if tess:
                     try:
+                        import numpy as np
                         import pypdfium2 as pdfium
                         import pytesseract
+                        from PIL import ImageFilter, ImageOps
 
                         pytesseract.pytesseract.tesseract_cmd = tess
+                        tcfg = tessdata_config()
+                        local_tam = Path(__file__).resolve().parents[3] / "tessdata" / "tam.traineddata"
+                        ocr_lang = "eng+tam" if local_tam.exists() else "eng"
+
                         fdoc = pdfium.PdfDocument(str(input_path))
                         try:
-                            pil_img = fdoc[p_idx].render(scale=2.0).to_pil().convert("RGB")
-                            img_w, img_h = pil_img.size
+                            ocr_scale = 3.0
+                            pil_rgb = fdoc[p_idx].render(scale=ocr_scale).to_pil().convert("RGB")
+                            img_w, img_h = pil_rgb.size
+                            # Preprocess for high-accuracy OCR: grayscale -> autocontrast -> sharpen
+                            pil_prep = ImageOps.autocontrast(pil_rgb.convert("L"), cutoff=1)
+                            pil_prep = pil_prep.filter(ImageFilter.SHARPEN)
+
                             data = pytesseract.image_to_data(
-                                pil_img, lang="eng", output_type=pytesseract.Output.DICT, config=tessdata_config()
+                                pil_prep, lang=ocr_lang, output_type=pytesseract.Output.DICT, config=tcfg
                             )
+
+                            # Group by Tesseract line, filtering out low-confidence dust/speckles
                             lines_ocr: dict[tuple[int, int, int], list[int]] = {}
                             for i_w in range(len(data["text"])):
                                 w_txt = (data["text"][i_w] or "").strip()
-                                if not w_txt:
+                                try:
+                                    conf = float(data["conf"][i_w])
+                                except Exception:
+                                    conf = -1.0
+                                if not w_txt or conf < 25.0:
                                     continue
                                 key = (
                                     int(data["block_num"][i_w]),
@@ -310,34 +327,76 @@ def inspect_pdf_text(input_path: Path) -> dict[str, Any]:
                                     int(data["line_num"][i_w]),
                                 )
                                 lines_ocr.setdefault(key, []).append(i_w)
-                            for o_idx, idxs in enumerate(lines_ocr.values()):
-                                line_txt = " ".join((data["text"][i] or "").strip() for i in idxs).strip()
-                                if not line_txt:
-                                    continue
-                                lx0 = min(int(data["left"][i]) for i in idxs)
-                                ly0 = min(int(data["top"][i]) for i in idxs)
-                                lx1 = max(int(data["left"][i]) + int(data["width"][i]) for i in idxs)
-                                ly1 = max(int(data["top"][i]) + int(data["height"][i]) for i in idxs)
-                                est_pt = max(8.0, min(36.0, round((ly1 - ly0) / 2.0 * 0.82, 1)))
-                                blocks.append(
-                                    {
-                                        "id": f"p{p_idx + 1}_ocr{o_idx}",
-                                        "page": p_idx + 1,
-                                        "text": line_txt,
-                                        "x": max(0.0, lx0 / max(1, img_w)),
-                                        "y": max(0.0, ly0 / max(1, img_h)),
-                                        "width": min(1.0, max(0.01, (lx1 - lx0) / max(1, img_w))),
-                                        "height": min(1.0, max(0.01, (ly1 - ly0) / max(1, img_h))),
-                                        "fontname": "OCR-Matched (NotoSans)",
-                                        "size": est_pt,
-                                        "color": "#111827",
-                                        "bold": False,
-                                        "italic": False,
-                                        "editable": True,
-                                        "is_scanned_ocr": True,
-                                        "reason": "",
-                                    }
-                                )
+
+                            rgb_arr = np.asarray(pil_rgb)
+                            o_counter = 0
+                            for idxs in lines_ocr.values():
+                                # Sort words left-to-right and split wide column gaps into separate editable blocks
+                                idxs_sorted = sorted(idxs, key=lambda i: int(data["left"][i]))
+                                sub_groups: list[list[int]] = []
+                                for iw in idxs_sorted:
+                                    if not sub_groups:
+                                        sub_groups.append([iw])
+                                        continue
+                                    prev_i = sub_groups[-1][-1]
+                                    prev_right = int(data["left"][prev_i]) + int(data["width"][prev_i])
+                                    cur_left = int(data["left"][iw])
+                                    gap = cur_left - prev_right
+                                    line_h = max(12, int(data["height"][iw]), int(data["height"][prev_i]))
+                                    if gap > max(22.0, line_h * 1.8):
+                                        sub_groups.append([iw])
+                                    else:
+                                        sub_groups[-1].append(iw)
+
+                                for grp in sub_groups:
+                                    line_txt = " ".join((data["text"][i] or "").strip() for i in grp).strip()
+                                    if not line_txt:
+                                        continue
+                                    lx0 = max(0, min(int(data["left"][i]) for i in grp))
+                                    ly0 = max(0, min(int(data["top"][i]) for i in grp))
+                                    lx1 = min(img_w, max(int(data["left"][i]) + int(data["width"][i]) for i in grp))
+                                    ly1 = min(img_h, max(int(data["top"][i]) + int(data["height"][i]) for i in grp))
+                                    if lx1 <= lx0 or ly1 <= ly0:
+                                        continue
+
+                                    # Sample foreground text color & bold stroke density from the RGB crop
+                                    crop = rgb_arr[ly0:ly1, lx0:lx1]
+                                    fg_hex = "#111827"
+                                    is_bold = False
+                                    if crop.size > 0:
+                                        lum = crop.mean(axis=2)
+                                        p25 = float(np.percentile(lum, 25))
+                                        fg_pixels = crop[lum <= max(p25, 10.0)]
+                                        if len(fg_pixels) > 0:
+                                            med = np.median(fg_pixels, axis=0)
+                                            fg_hex = f"#{int(med[0]):02x}{int(med[1]):02x}{int(med[2]):02x}"
+                                        bg_est = float(np.percentile(lum, 85))
+                                        dark_thresh = bg_est * 0.72
+                                        dark_ratio = float((lum < dark_thresh).mean()) if bg_est > 40 else 0.0
+                                        is_bold = dark_ratio > 0.27
+
+                                    est_pt = max(8.0, min(36.0, round((ly1 - ly0) / ocr_scale * 0.85, 1)))
+                                    font_label = "OCR-Matched (NotoSans-Bold)" if is_bold else "OCR-Matched (NotoSans)"
+                                    blocks.append(
+                                        {
+                                            "id": f"p{p_idx + 1}_ocr{o_counter}",
+                                            "page": p_idx + 1,
+                                            "text": line_txt,
+                                            "x": max(0.0, lx0 / max(1, img_w)),
+                                            "y": max(0.0, ly0 / max(1, img_h)),
+                                            "width": min(1.0, max(0.01, (lx1 - lx0) / max(1, img_w))),
+                                            "height": min(1.0, max(0.01, (ly1 - ly0) / max(1, img_h))),
+                                            "fontname": font_label,
+                                            "size": est_pt,
+                                            "color": fg_hex,
+                                            "bold": is_bold,
+                                            "italic": False,
+                                            "editable": True,
+                                            "is_scanned_ocr": True,
+                                            "reason": "",
+                                        }
+                                    )
+                                    o_counter += 1
                         finally:
                             fdoc.close()
                     except Exception:
