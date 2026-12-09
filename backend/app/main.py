@@ -1,7 +1,9 @@
 from contextlib import asynccontextmanager
 import logging
+from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
+from fastapi.staticfiles import StaticFiles
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
@@ -58,3 +60,7 @@ async def security_headers_middleware(request: Request, call_next):
 app.include_router(health.router)
 app.include_router(files.router)
 app.include_router(jobs.router)
+
+_STATIC_DIR = Path("/app/static")
+if _STATIC_DIR.is_dir():
+    app.mount("/", StaticFiles(directory=str(_STATIC_DIR), html=True), name="static")

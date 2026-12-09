@@ -26,6 +26,7 @@ describe("Cube tools redesigned light UI", () => {
     expect(screen.getByRole("button", { name: /Upscale Image/i })).toBeInTheDocument();
 
     const search = screen.getByLabelText("Search tools");
+    fireEvent.click(screen.getByRole("tab", { name: "Image tools" }));
     fireEvent.change(search, { target: { value: "merge" } });
     const mergeCard = screen.getByRole("button", { name: /Merge PDF/i });
     expect(mergeCard).toBeInTheDocument();

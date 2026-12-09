@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: cube-tools
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: standard
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: CELERY_TASK_ALWAYS_EAGER
+        value: "true"
+      - key: CLAMAV_ENABLED
+        value: "false"
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: CSRF_SECRET
+        generateValue: true
+      - key: MAX_FILE_SIZE_MB
+        value: "100"
+      - key: FILE_RETENTION_DAYS
+        value: "5"

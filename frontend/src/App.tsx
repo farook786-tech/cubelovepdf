@@ -103,11 +103,11 @@ export function App() {
   const filteredTools = useMemo(() => {
     const q = search.trim().toLowerCase();
     return TOOLS.filter((t) => {
-      const matchesCat = activeCategory === "All" || t.category === activeCategory;
-      if (!matchesCat) return false;
+      if (!q && activeCategory !== "All" && t.category !== activeCategory) return false;
       if (!q) return true;
       return (
         t.name.toLowerCase().includes(q) ||
+        t.id.toLowerCase().includes(q) ||
         t.description.toLowerCase().includes(q) ||
         t.category.toLowerCase().includes(q)
       );
@@ -259,13 +259,23 @@ export function App() {
             <div className="search-box">
               <Search size={17} className="search-icon" aria-hidden="true" />
               <input
-                type="search"
+                type="text"
                 className="search-input"
                 aria-label="Search tools"
                 placeholder="Search tools (e.g. merge, compress, OCR)..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
+              {search && (
+                <button
+                  type="button"
+                  className="search-clear"
+                  aria-label="Clear search"
+                  onClick={() => setSearch("")}
+                >
+                  <X size={15} />
+                </button>
+              )}
             </div>
 
             <div className="category-tabs" role="tablist" aria-label="Tool categories">
@@ -274,9 +284,12 @@ export function App() {
                   key={cat}
                   type="button"
                   role="tab"
-                  aria-selected={activeCategory === cat}
-                  className={`tab-btn ${activeCategory === cat ? "active" : ""}`}
-                  onClick={() => setActiveCategory(cat)}
+                  aria-selected={!search.trim() && activeCategory === cat}
+                  className={`tab-btn ${!search.trim() && activeCategory === cat ? "active" : ""}`}
+                  onClick={() => {
+                    setSearch("");
+                    setActiveCategory(cat);
+                  }}
                 >
                   {cat}
                 </button>
@@ -285,7 +298,19 @@ export function App() {
           </div>
 
           {filteredTools.length === 0 ? (
-            <div className="empty-state">No tools match "{search}".</div>
+            <div className="empty-state">
+              <p style={{ margin: "0 0 10px" }}>No tools match "{search}".</p>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  setSearch("");
+                  setActiveCategory("All");
+                }}
+              >
+                Show all tools
+              </button>
+            </div>
           ) : (
             <div className="tool-grid">
               {filteredTools.map((tool) => {
