@@ -108,3 +108,35 @@ def test_nexua_document_spreadsheet_and_web_conversions(client: TestClient):
     dl_xml = client.get(f"/api/files/{j_xml['result_file_id']}/download")
     f_xml = _upload(client, "data.xml", dl_xml.content, "application/xml")
     _run(client, "xml_to_json", f_xml)
+
+
+def test_nexua_svg_ebook_and_ffmpeg_audio_video(client: TestClient):
+    # SVG -> PNG & PNG -> SVG
+    svg_bytes = b'<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><rect width="80" height="40" fill="#2563eb"/></svg>'
+    f_svg = _upload(client, "box.svg", svg_bytes, "image/svg+xml")
+    j_png = _run(client, "svg_to_png", f_svg)
+    dl_png = client.get(f"/api/files/{j_png['result_file_id']}/download")
+    f_png = _upload(client, "box.png", dl_png.content, "image/png")
+    _run(client, "png_to_svg", f_png)
+
+    # PDF -> EPUB -> PDF
+    pdf_bytes = make_sample_pdf(["Ebook Chapter One"])
+    f_pdf = _upload(client, "book.pdf", pdf_bytes, "application/pdf")
+    j_epub = _run(client, "pdf_to_epub", f_pdf)
+    dl_epub = client.get(f"/api/files/{j_epub['result_file_id']}/download")
+    f_epub = _upload(client, "book.epub", dl_epub.content, "application/epub+zip")
+    _run(client, "epub_to_pdf", f_epub)
+
+    # WAV -> MP3 -> FLAC (real FFmpeg via imageio-ffmpeg)
+    import wave as _wave
+    wbuf = io.BytesIO()
+    with _wave.open(wbuf, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(16000)
+        wf.writeframes(b"\x00\x00" * 8000)
+    f_wav = _upload(client, "tone.wav", wbuf.getvalue(), "audio/wav")
+    j_mp3 = _run(client, "wav_to_mp3", f_wav)
+    dl_mp3 = client.get(f"/api/files/{j_mp3['result_file_id']}/download")
+    f_mp3 = _upload(client, "tone.mp3", dl_mp3.content, "audio/mpeg")
+    _run(client, "mp3_to_flac", f_mp3)

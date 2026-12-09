@@ -39,6 +39,24 @@ ALLOWED_MIME_TYPES = {
     "application/json",
     "application/xml",
     "application/rtf",
+    "image/heic",
+    "image/heif",
+    "image/gif",
+    "application/vnd.oasis.opendocument.text",
+    "application/vnd.oasis.opendocument.spreadsheet",
+    "application/vnd.oasis.opendocument.presentation",
+    "application/epub+zip",
+    "application/vnd.rar",
+    "application/x-rar-compressed",
+    "video/mp4",
+    "video/quicktime",
+    "video/webm",
+    "audio/mpeg",
+    "audio/wav",
+    "audio/x-wav",
+    "audio/flac",
+    "audio/mp4",
+    "audio/x-m4a",
 }
 
 
@@ -155,6 +173,10 @@ def _detect_ooxml_mime(data: bytes) -> str | None:
                 return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             if any(n.startswith("ppt/") for n in names):
                 return "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+            if "mimetype" in names:
+                mt = zf.read("mimetype").decode("utf-8", errors="ignore").strip()
+                if mt in ALLOWED_MIME_TYPES:
+                    return mt
     except zipfile.BadZipFile:
         return None
     return None

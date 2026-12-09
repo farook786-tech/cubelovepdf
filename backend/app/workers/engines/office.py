@@ -104,3 +104,37 @@ def convert_office_to_pdf(
             progress_cb(95, "Conversion complete")
 
     return {"converted_from": kind}
+
+
+def convert_libreoffice(input_path: Path, output_path: Path, target_ext: str) -> dict:
+    soffice = find_soffice()
+    if not soffice:
+        raise DocumentProcessingError("LibreOffice is not installed on this server.")
+    ext = target_ext.lstrip(".")
+    with tempfile.TemporaryDirectory(prefix="clpdf_lo_") as tmp:
+        work_dir = Path(tmp)
+        profile_dir = work_dir / "profile"
+        profile_dir.mkdir(exist_ok=True)
+        cmd = [
+            soffice,
+            "--headless",
+            "--norestore",
+            "--invisible",
+            "--nodefault",
+            "--nofirststartwizard",
+            f"-env:UserInstallation=file://{profile_dir.as_posix()}",
+            "--convert-to",
+            ext,
+            "--outdir",
+            str(work_dir),
+            str(input_path),
+        ]
+        env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(work_dir), "LANG": "C.UTF-8"}
+        proc = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=180)
+        if proc.returncode != 0:
+            raise DocumentProcessingError("LibreOffice conversion failed.")
+        files = list(work_dir.glob(f"*.{ext}"))
+        if not files:
+            raise DocumentProcessingError(f"LibreOffice did not produce a .{ext} file.")
+        shutil.move(str(files[0]), str(output_path))
+    return {"converted_to": ext}

@@ -37,6 +37,11 @@ markdown==3.7
 mammoth==1.9.0
 xlrd==2.0.1
 striprtf==0.0.29
+pillow-heif==0.22.0
+svglib==1.5.1
+odfpy==1.4.1
+imageio-ffmpeg==0.6.0
+vosk==0.3.45
 
 # Testing
 pytest==8.3.4

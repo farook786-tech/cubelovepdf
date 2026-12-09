@@ -29,6 +29,7 @@ export type ToolCategory =
   | "Optimize & Convert"
   | "Image tools"
   | "Data & Web"
+  | "Media & Archive"
   | "Security & Edit";
 
 export interface ToolDef {
@@ -321,6 +322,41 @@ export const TOOLS: ToolDef[] = [
   { id: "json_to_xml", name: "JSON to XML", description: "Convert JSON data to XML.", category: "Data & Web", accept: ".json", multiple: false, minFiles: 1, icon: FileType, serverOnly: true },
   { id: "md_to_html", name: "Markdown to HTML", description: "Render Markdown to HTML.", category: "Data & Web", accept: ".md,.markdown", multiple: false, minFiles: 1, icon: FileType, serverOnly: true },
   { id: "html_to_md", name: "HTML to Markdown", description: "Extract headings and text from HTML to Markdown.", category: "Data & Web", accept: ".html,.htm", multiple: false, minFiles: 1, icon: FileType, serverOnly: true },
+
+  // Remaining CubeNexua tools (HEIC, SVG, ODF, Presentation, Ebook, Archive, Video, Audio)
+  { id: "heic_to_jpg", name: "HEIC to JPG", description: "Convert Apple HEIC photos to JPG.", category: "Image tools", accept: ".heic,.heif", multiple: false, minFiles: 1, icon: FileImage, serverOnly: true },
+  { id: "heic_to_png", name: "HEIC to PNG", description: "Convert Apple HEIC photos to PNG.", category: "Image tools", accept: ".heic,.heif", multiple: false, minFiles: 1, icon: FileImage, serverOnly: true },
+  { id: "svg_to_png", name: "SVG to PNG", description: "Render vector SVG files to PNG.", category: "Image tools", accept: ".svg", multiple: false, minFiles: 1, icon: FileImage, serverOnly: true },
+  { id: "png_to_svg", name: "PNG to SVG", description: "Wrap PNG images into an SVG container.", category: "Image tools", accept: ".png", multiple: false, minFiles: 1, icon: FileImage, serverOnly: true },
+
+  { id: "odt_to_docx", name: "ODT to DOCX", description: "Convert OpenDocument Text (.odt) to Word DOCX.", category: "Optimize & Convert", accept: ".odt", multiple: false, minFiles: 1, icon: FileText, serverOnly: true },
+  { id: "doc_to_docx", name: "DOC to DOCX", description: "Upgrade legacy Word DOC to DOCX.", category: "Optimize & Convert", accept: ".doc", multiple: false, minFiles: 1, icon: FileText, serverOnly: true },
+  { id: "docx_to_odt", name: "DOCX to ODT", description: "Convert Word DOCX to OpenDocument Text (.odt).", category: "Optimize & Convert", accept: ".docx", multiple: false, minFiles: 1, icon: FileText, serverOnly: true },
+  { id: "docx_to_rtf", name: "DOCX to RTF", description: "Convert Word DOCX to Rich Text Format (.rtf).", category: "Optimize & Convert", accept: ".docx", multiple: false, minFiles: 1, icon: FileText, serverOnly: true },
+  { id: "xlsx_to_ods", name: "XLSX to ODS", description: "Convert Excel XLSX to OpenDocument Spreadsheet.", category: "Data & Web", accept: ".xlsx", multiple: false, minFiles: 1, icon: FileSpreadsheet, serverOnly: true },
+  { id: "ods_to_xlsx", name: "ODS to XLSX", description: "Convert OpenDocument Spreadsheet to Excel XLSX.", category: "Data & Web", accept: ".ods", multiple: false, minFiles: 1, icon: FileSpreadsheet, serverOnly: true },
+  { id: "ppt_to_pptx", name: "PPT to PPTX", description: "Upgrade legacy PowerPoint PPT to PPTX.", category: "Optimize & Convert", accept: ".ppt", multiple: false, minFiles: 1, icon: Presentation, serverOnly: true },
+  { id: "pptx_to_odp", name: "PPTX to ODP", description: "Convert PowerPoint PPTX to OpenDocument Presentation.", category: "Optimize & Convert", accept: ".pptx", multiple: false, minFiles: 1, icon: Presentation, serverOnly: true },
+  { id: "odp_to_pptx", name: "ODP to PPTX", description: "Convert OpenDocument Presentation to PPTX.", category: "Optimize & Convert", accept: ".odp", multiple: false, minFiles: 1, icon: Presentation, serverOnly: true },
+  { id: "pptx_to_jpg", name: "PPTX to JPG", description: "Render PowerPoint slides to JPG images.", category: "Optimize & Convert", accept: ".pptx", multiple: false, minFiles: 1, icon: Presentation, serverOnly: true },
+  { id: "pptx_to_png", name: "PPTX to PNG", description: "Render PowerPoint slides to PNG images.", category: "Optimize & Convert", accept: ".pptx", multiple: false, minFiles: 1, icon: Presentation, serverOnly: true },
+
+  { id: "epub_to_pdf", name: "EPUB to PDF", description: "Convert EPUB ebooks to PDF.", category: "Media & Archive", accept: ".epub", multiple: false, minFiles: 1, icon: FileText, serverOnly: true },
+  { id: "pdf_to_epub", name: "PDF to EPUB", description: "Convert PDF documents to EPUB ebooks.", category: "Media & Archive", accept: ".pdf,application/pdf", multiple: false, minFiles: 1, icon: FileText, serverOnly: true },
+  { id: "rar_to_zip", name: "RAR to ZIP", description: "Repackage RAR archives into ZIP.", category: "Media & Archive", accept: ".rar", multiple: false, minFiles: 1, icon: Layers, serverOnly: true },
+  { id: "mp4_to_mov", name: "MP4 to MOV", description: "Convert MP4 video to MOV.", category: "Media & Archive", accept: ".mp4", multiple: false, minFiles: 1, icon: FileOutput, serverOnly: true },
+  { id: "mov_to_mp4", name: "MOV to MP4", description: "Convert MOV video to MP4.", category: "Media & Archive", accept: ".mov", multiple: false, minFiles: 1, icon: FileOutput, serverOnly: true },
+  { id: "mp4_to_gif", name: "MP4 to GIF", description: "Convert MP4 video clips to animated GIF.", category: "Media & Archive", accept: ".mp4", multiple: false, minFiles: 1, icon: FileImage, serverOnly: true },
+  { id: "gif_to_mp4", name: "GIF to MP4", description: "Convert animated GIF to MP4 video.", category: "Media & Archive", accept: ".gif", multiple: false, minFiles: 1, icon: FileOutput, serverOnly: true },
+  { id: "mp4_to_webm", name: "MP4 to WebM", description: "Convert MP4 video to WebM.", category: "Media & Archive", accept: ".mp4", multiple: false, minFiles: 1, icon: FileOutput, serverOnly: true },
+  { id: "compress_video", name: "Compress Video", description: "Reduce MP4 video file size with H.264.", category: "Media & Archive", accept: ".mp4,.mov", multiple: false, minFiles: 1, icon: Minimize2, serverOnly: true },
+  { id: "video_to_mp3", name: "Video to MP3", description: "Extract MP3 audio track from video.", category: "Media & Archive", accept: ".mp4,.mov,.webm", multiple: false, minFiles: 1, icon: FileOutput, serverOnly: true },
+  { id: "mp3_to_wav", name: "MP3 to WAV", description: "Convert MP3 audio to uncompressed WAV.", category: "Media & Archive", accept: ".mp3", multiple: false, minFiles: 1, icon: FileOutput, serverOnly: true },
+  { id: "wav_to_mp3", name: "WAV to MP3", description: "Convert WAV audio to MP3.", category: "Media & Archive", accept: ".wav", multiple: false, minFiles: 1, icon: FileOutput, serverOnly: true },
+  { id: "mp3_to_flac", name: "MP3 to FLAC", description: "Convert MP3 audio to FLAC.", category: "Media & Archive", accept: ".mp3", multiple: false, minFiles: 1, icon: FileOutput, serverOnly: true },
+  { id: "flac_to_mp3", name: "FLAC to MP3", description: "Convert lossless FLAC audio to MP3.", category: "Media & Archive", accept: ".flac", multiple: false, minFiles: 1, icon: FileOutput, serverOnly: true },
+  { id: "m4a_to_mp3", name: "M4A to MP3", description: "Convert M4A audio to MP3.", category: "Media & Archive", accept: ".m4a", multiple: false, minFiles: 1, icon: FileOutput, serverOnly: true },
+  { id: "audio_to_text", name: "Audio to Text", description: "Transcribe speech to text offline (requires Vosk model).", category: "Media & Archive", accept: ".mp3,.wav,.m4a,.flac", multiple: false, minFiles: 1, icon: ScanText, serverOnly: true },
 ];
 
 export const TOOL_CATEGORIES: ToolCategory[] = [
@@ -328,6 +364,7 @@ export const TOOL_CATEGORIES: ToolCategory[] = [
   "Optimize & Convert",
   "Image tools",
   "Data & Web",
+  "Media & Archive",
   "Security & Edit",
 ];
 

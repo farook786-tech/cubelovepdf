@@ -1,30 +1,47 @@
+import base64
 import csv
 import html
 import io
 import json
+import shutil
+import subprocess
+import tempfile
+import wave
 import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 from typing import Any, Callable
 
 import docx
+import imageio_ffmpeg
 import mammoth
 import markdown as md_lib
 import openpyxl
 import pdfplumber
+import pillow_heif
 import pypdfium2 as pdfium
 import xlrd
 from bs4 import BeautifulSoup
+from odf import teletype
+from odf.opendocument import load as odf_load
+from odf.table import Table as OdfTable, TableCell as OdfCell, TableRow as OdfRow
+from odf.text import P as OdfP
 from PIL import Image, ImageOps
 from pptx import Presentation
 from pptx.util import Inches
+from reportlab.graphics import renderPDF
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 from striprtf.striprtf import rtf_to_text
+from svglib.svglib import svg2rlg
 
+from app.config import settings
+from app.workers.engines.office import convert_libreoffice
 from app.workers.engines.pdf_core import DocumentProcessingError
+
+pillow_heif.register_heif_opener()
 
 
 def _write_text_pdf(text: str, output_path: Path, title: str = "Document") -> None:
@@ -444,5 +461,216 @@ def run_nexua_conversion(
         final = output_path.with_suffix(".md")
         final.write_text("\n\n".join(lines), encoding="utf-8")
         return final, ".md", "text/markdown", "document.md", {}
+
+    # 6. HEIC & SVG conversions (AGPL-free)
+    if tool in ("heic_to_jpg", "heic_to_png"):
+        pil_fmt, ext, mime = ("JPEG", ".jpg", "image/jpeg") if tool == "heic_to_jpg" else ("PNG", ".png", "image/png")
+        final = output_path.with_suffix(ext)
+        meta = _convert_image_format(input_path, final, pil_fmt, quality=q)
+        return final, ext, mime, f"converted{ext}", meta
+
+    if tool == "svg_to_png":
+        drawing = svg2rlg(str(input_path))
+        if drawing is None:
+            raise DocumentProcessingError("Could not parse SVG file.")
+        pdf_bytes = renderPDF.drawToString(drawing)
+        doc = pdfium.PdfDocument(pdf_bytes)
+        try:
+            final = output_path.with_suffix(".png")
+            doc[0].render(scale=2.0).to_pil().save(final, format="PNG", optimize=True)
+            return final, ".png", "image/png", "converted.png", {}
+        finally:
+            doc.close()
+
+    if tool == "png_to_svg":
+        with Image.open(input_path) as im:
+            w, h = im.size
+        b64 = base64.b64encode(input_path.read_bytes()).decode("ascii")
+        svg = (
+            f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
+            f'<image href="data:image/png;base64,{b64}" width="{w}" height="{h}"/></svg>'
+        )
+        final = output_path.with_suffix(".svg")
+        final.write_text(svg, encoding="utf-8")
+        return final, ".svg", "image/svg+xml", "image.svg", {"width": w, "height": h}
+
+    # 7. LibreOffice-backed Office/Presentation/Spreadsheet conversions (+ odfpy fallback)
+    lo_map = {
+        "odt_to_docx": (".docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+        "doc_to_docx": (".docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+        "docx_to_odt": (".odt", "application/vnd.oasis.opendocument.text"),
+        "docx_to_rtf": (".rtf", "application/rtf"),
+        "xlsx_to_ods": (".ods", "application/vnd.oasis.opendocument.spreadsheet"),
+        "ods_to_xlsx": (".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+        "ppt_to_pptx": (".pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"),
+        "pptx_to_odp": (".odp", "application/vnd.oasis.opendocument.presentation"),
+        "odp_to_pptx": (".pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"),
+    }
+    if tool in lo_map:
+        ext, mime = lo_map[tool]
+        final = output_path.with_suffix(ext)
+        try:
+            meta = convert_libreoffice(input_path, final, ext)
+            return final, ext, mime, f"converted{ext}", meta
+        except DocumentProcessingError:
+            if tool == "odt_to_docx":
+                odf_doc = odf_load(str(input_path))
+                d = docx.Document()
+                for p_el in odf_doc.getElementsByType(OdfP):
+                    d.add_paragraph(teletype.extractText(p_el))
+                d.save(str(final))
+                return final, ext, mime, f"converted{ext}", {"fallback": "odfpy"}
+            if tool == "ods_to_xlsx":
+                odf_doc = odf_load(str(input_path))
+                wb = openpyxl.Workbook()
+                ws = wb.active
+                for tbl in odf_doc.getElementsByType(OdfTable):
+                    for row in tbl.getElementsByType(OdfRow):
+                        ws.append([teletype.extractText(c) for c in row.getElementsByType(OdfCell)])
+                    break
+                wb.save(final)
+                wb.close()
+                return final, ext, mime, f"converted{ext}", {"fallback": "odfpy"}
+            raise
+
+    if tool in ("pptx_to_jpg", "pptx_to_png"):
+        with tempfile.TemporaryDirectory(prefix="clpdf_pptx_") as tmp:
+            tmp_pdf = Path(tmp) / "slides.pdf"
+            convert_libreoffice(input_path, tmp_pdf, "pdf")
+            if tool == "pptx_to_png":
+                return _pdf_to_png(tmp_pdf, output_path, cancel_cb=cancel_cb)
+            from app.workers.engines.convert import pdf_to_jpg
+            zip_out = output_path.with_suffix(".zip")
+            meta = pdf_to_jpg(tmp_pdf, zip_out, quality=q, cancel_cb=cancel_cb)
+            if meta.get("is_zip"):
+                return zip_out, ".zip", "application/zip", "slides_jpg.zip", meta
+            jpg_out = output_path.with_suffix(".jpg")
+            zip_out.replace(jpg_out)
+            return jpg_out, ".jpg", "image/jpeg", "slide_1.jpg", meta
+
+    # 8. Ebook (AGPL-free)
+    if tool == "epub_to_pdf":
+        texts: list[str] = []
+        with zipfile.ZipFile(input_path, "r") as zf:
+            for name in sorted(zf.namelist()):
+                if name.lower().endswith((".xhtml", ".html", ".htm")):
+                    soup = BeautifulSoup(zf.read(name).decode("utf-8", errors="ignore"), "html.parser")
+                    texts.append(soup.get_text("\n"))
+        final = output_path.with_suffix(".pdf")
+        _write_text_pdf("\n\n".join(texts), final, title="EPUB")
+        return final, ".pdf", "application/pdf", "ebook.pdf", {"chapters": len(texts)}
+
+    if tool == "pdf_to_epub":
+        pages_txt: list[str] = []
+        with pdfplumber.open(input_path) as pdf:
+            for p in pdf.pages:
+                pages_txt.append((p.extract_text() or "").strip())
+        final = output_path.with_suffix(".epub")
+        with zipfile.ZipFile(final, "w") as zf:
+            zf.writestr("mimetype", "application/epub+zip", compress_type=zipfile.ZIP_STORED)
+            zf.writestr(
+                "META-INF/container.xml",
+                '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+                '<rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>',
+            )
+            manifest_items = []
+            spine_items = []
+            for idx, txt in enumerate(pages_txt, start=1):
+                fname = f"page_{idx}.xhtml"
+                body = "".join(f"<p>{html.escape(l)}</p>" for l in txt.splitlines() if l.strip()) or "<p></p>"
+                zf.writestr(
+                    f"OEBPS/{fname}",
+                    f'<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>Page {idx}</title></head><body>{body}</body></html>',
+                )
+                manifest_items.append(f'<item id="p{idx}" href="{fname}" media-type="application/xhtml+xml"/>')
+                spine_items.append(f'<itemref idref="p{idx}"/>')
+            opf = (
+                '<?xml version="1.0" encoding="utf-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid">'
+                '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">cubelovepdf-epub</dc:identifier>'
+                '<dc:title>Converted Document</dc:title><dc:language>en</dc:language></metadata>'
+                f'<manifest>{"".join(manifest_items)}</manifest><spine>{"".join(spine_items)}</spine></package>'
+            )
+            zf.writestr("OEBPS/content.opf", opf)
+        return final, ".epub", "application/epub+zip", "document.epub", {"pages": len(pages_txt)}
+
+    # 9. Archive (RAR to ZIP)
+    if tool == "rar_to_zip":
+        extractor = shutil.which("bsdtar") or shutil.which("7z") or shutil.which("unrar")
+        if not extractor:
+            raise DocumentProcessingError("RAR extraction tool (bsdtar/7z/unrar) is not installed on this server.")
+        with tempfile.TemporaryDirectory(prefix="clpdf_rar_") as tmp:
+            tmp_dir = Path(tmp)
+            if Path(extractor).name.startswith("7z"):
+                cmd = [extractor, "x", "-y", f"-o{tmp_dir}", str(input_path)]
+            elif Path(extractor).name.startswith("unrar"):
+                cmd = [extractor, "x", "-y", str(input_path), str(tmp_dir)]
+            else:
+                cmd = [extractor, "-xf", str(input_path), "-C", str(tmp_dir)]
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+            if proc.returncode != 0:
+                raise DocumentProcessingError("Could not extract RAR archive.")
+            final = output_path.with_suffix(".zip")
+            with zipfile.ZipFile(final, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                for fp in tmp_dir.rglob("*"):
+                    if fp.is_file():
+                        zf.write(fp, arcname=fp.relative_to(tmp_dir))
+            return final, ".zip", "application/zip", "archive.zip", {}
+
+    # 10. Video & Audio conversions (via imageio-ffmpeg / vosk)
+    media_specs = {
+        "mp4_to_mov": (".mov", "video/quicktime", ["-c:v", "copy", "-c:a", "copy"]),
+        "mov_to_mp4": (".mp4", "video/mp4", ["-c:v", "libx264", "-preset", "fast", "-c:a", "aac"]),
+        "mp4_to_gif": (".gif", "image/gif", ["-vf", "fps=10,scale=480:-1:flags=lanczos"]),
+        "gif_to_mp4": (".mp4", "video/mp4", ["-movflags", "faststart", "-pix_fmt", "yuv420p", "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2"]),
+        "mp4_to_webm": (".webm", "video/webm", ["-c:v", "libvpx", "-b:v", "1M", "-c:a", "libvorbis"]),
+        "compress_video": (".mp4", "video/mp4", ["-c:v", "libx264", "-crf", "28", "-preset", "fast", "-c:a", "aac", "-b:a", "128k"]),
+        "video_to_mp3": (".mp3", "audio/mpeg", ["-vn", "-c:a", "libmp3lame", "-q:a", "2"]),
+        "mp3_to_wav": (".wav", "audio/wav", ["-c:a", "pcm_s16le"]),
+        "wav_to_mp3": (".mp3", "audio/mpeg", ["-c:a", "libmp3lame", "-q:a", "2"]),
+        "mp3_to_flac": (".flac", "audio/flac", ["-c:a", "flac"]),
+        "flac_to_mp3": (".mp3", "audio/mpeg", ["-c:a", "libmp3lame", "-q:a", "2"]),
+        "m4a_to_mp3": (".mp3", "audio/mpeg", ["-c:a", "libmp3lame", "-q:a", "2"]),
+    }
+    if tool in media_specs:
+        ext, mime, ff_args = media_specs[tool]
+        ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
+        final = output_path.with_suffix(ext)
+        cmd = [ffmpeg_exe, "-y", "-i", str(input_path), *ff_args, str(final)]
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=240)
+        if proc.returncode != 0 or not final.exists():
+            raise DocumentProcessingError("Media conversion failed; the file may be unsupported or damaged.")
+        return final, ext, mime, f"converted{ext}", {}
+
+    if tool == "audio_to_text":
+        vosk_dir = settings.MODELS_DIR / "vosk-model"
+        if not vosk_dir.exists():
+            raise DocumentProcessingError(f"Offline Vosk speech model not found in {vosk_dir}.")
+        from vosk import KaldiRecognizer, Model
+
+        ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
+        with tempfile.TemporaryDirectory(prefix="clpdf_vosk_") as tmp:
+            wav_path = Path(tmp) / "audio16k.wav"
+            cmd = [ffmpeg_exe, "-y", "-i", str(input_path), "-ac", "1", "-ar", "16000", "-f", "wav", str(wav_path)]
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+            if proc.returncode != 0:
+                raise DocumentProcessingError("Could not decode audio stream.")
+            model = Model(str(vosk_dir))
+            rec = KaldiRecognizer(model, 16000)
+            transcript: list[str] = []
+            with wave.open(str(wav_path), "rb") as wf:
+                while True:
+                    data = wf.readframes(4000)
+                    if not data:
+                        break
+                    if rec.AcceptWaveform(data):
+                        part = json.loads(rec.Result()).get("text", "")
+                        if part:
+                            transcript.append(part)
+                final_part = json.loads(rec.FinalResult()).get("text", "")
+                if final_part:
+                    transcript.append(final_part)
+            final = output_path.with_suffix(".txt")
+            final.write_text(" ".join(transcript).strip(), encoding="utf-8")
+            return final, ".txt", "text/plain", "transcript.txt", {}
 
     raise DocumentProcessingError(f"Unsupported conversion tool: {tool}")
