@@ -138,20 +138,20 @@ export const ToolOptionsFields: React.FC<ToolOptionsProps> = ({ toolId, files, o
             </label>
             <label className="field">
               Target file size ({unit})
+              <input
+                type="range"
+                min={minDisplay}
+                max={maxDisplay}
+                step={stepDisplay}
+                value={displayVal}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  const kb = unit === "MB" ? Math.max(10, Math.round(v * 1024)) : Math.max(10, Math.round(v));
+                  update({ level: "target", target_kb: kb });
+                }}
+                style={{ width: "100%" }}
+              />
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <input
-                  type="range"
-                  min={minDisplay}
-                  max={maxDisplay}
-                  step={stepDisplay}
-                  value={displayVal}
-                  onChange={(e) => {
-                    const v = Number(e.target.value);
-                    const kb = unit === "MB" ? Math.max(10, Math.round(v * 1024)) : Math.max(10, Math.round(v));
-                    update({ level: "target", target_kb: kb });
-                  }}
-                  style={{ flex: 1 }}
-                />
                 <input
                   type="number"
                   min={minDisplay}
@@ -164,13 +164,13 @@ export const ToolOptionsFields: React.FC<ToolOptionsProps> = ({ toolId, files, o
                     const kb = unit === "MB" ? Math.max(10, Math.round(v * 1024)) : Math.max(10, Math.round(v));
                     update({ level: "target", target_kb: Math.max(10, Math.min(inputKb, kb)) });
                   }}
-                  style={{ width: 72 }}
+                  style={{ flex: 1, minWidth: 0 }}
                 />
                 <select
                   aria-label="Size unit"
                   value={unit}
                   onChange={(e) => update({ size_unit: e.target.value })}
-                  style={{ width: 64 }}
+                  style={{ width: 76 }}
                 >
                   <option value="KB">KB</option>
                   <option value="MB">MB</option>
