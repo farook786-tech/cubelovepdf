@@ -479,3 +479,72 @@ def test_edit_text_identifies_and_matches_embedded_truetype_font(client: TestCli
         txt = p.pages[0].extract_text() or ""
         assert "EMBEDDED_FONT_OLD" not in txt
         assert "OLD_FONT_EMBED" in txt
+
+
+def test_edit_text_multiline_wrap_and_add_new_content(client: TestClient):
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf)
+    c.setFont("Helvetica", 12)
+    c.drawString(72, 720, "ORIGINAL_LINE_TEXT")
+    c.showPage()
+    c.save()
+    fid = _upload_pdf(client, "multiline.pdf", buf.getvalue())
+    info = _inspect(client, fid)
+    blk = info["pages"][0]["blocks"][0]
+
+    long_wrapped = (
+        "LINE_ONE_EXPLICIT\n"
+        "This is a much longer second paragraph line that should automatically wrap cleanly inside the page width without overflowing."
+    )
+    job = _run_edit_text(
+        client,
+        fid,
+        [
+            {
+                "page": 1,
+                "old_text": blk["text"],
+                "new_text": long_wrapped,
+                "orig_x": blk["x"],
+                "orig_y": blk["y"],
+                "orig_width": blk["width"],
+                "orig_height": blk["height"],
+                "new_x": blk["x"],
+                "new_y": blk["y"],
+                "size": 12,
+                "color": "#111827",
+                "fontname": blk["fontname"],
+                "bold": False,
+                "italic": False,
+            },
+            {
+                "page": 1,
+                "old_text": "",
+                "new_text": "ADDED_NEW_BLOCK_LINE1\nADDED_NEW_BLOCK_LINE2",
+                "orig_x": 0.1,
+                "orig_y": 0.4,
+                "orig_width": 0.4,
+                "orig_height": 0.03,
+                "new_x": 0.1,
+                "new_y": 0.4,
+                "size": 12,
+                "color": "#2563EB",
+                "fontname": "NotoSans-Regular",
+                "bold": False,
+                "italic": False,
+            },
+        ],
+    )
+    assert job["status"] == "done", job["message"]
+    dl = client.get(f"/api/files/{job['result_file_id']}/download")
+    with pdfplumber.open(io.BytesIO(dl.content)) as p:
+        txt = p.pages[0].extract_text() or ""
+        assert "ORIGINAL_LINE_TEXT" not in txt
+        assert "LINE_ONE_EXPLICIT" in txt
+        assert "overflowing." in txt
+        assert "ADDED_NEW_BLOCK_LINE1" in txt
+        assert "ADDED_NEW_BLOCK_LINE2" in txt
+        words = p.pages[0].extract_words()
+        # Verify LINE_ONE_EXPLICIT and overflowing. are on different Y coordinates (wrapped onto multiple lines)
+        y1 = next(w["top"] for w in words if "LINE_ONE_EXPLICIT" in w["text"])
+        y2 = next(w["top"] for w in words if "overflowing." in w["text"])
+        assert y2 > y1 + 10

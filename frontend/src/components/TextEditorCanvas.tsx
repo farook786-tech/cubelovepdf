@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import * as pdfjsLib from "pdfjs-dist";
-import { Move, Redo2, Undo2 } from "lucide-react";
+import { Move, Plus, Redo2, Trash2, Undo2 } from "lucide-react";
 import { fetchPdfTextBlocks, previewUrl, type PdfTextInspection, type TextBlock } from "../api/client";
 
 export interface TextEditOp {
@@ -48,6 +48,67 @@ export const TextEditorCanvas: React.FC<TextEditorCanvasProps> = ({
 
   const [dragBlockId, setDragBlockId] = useState<string | null>(null);
   const [dragOffset, setDragOffset] = useState<[number, number]>([0, 0]);
+  const [customBlocks, setCustomBlocks] = useState<TextBlock[]>([]);
+
+  const addNewTextBlock = () => {
+    const id = `custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const blk: TextBlock = {
+      id,
+      page: pageNum,
+      text: "",
+      x: 0.1,
+      y: 0.12,
+      width: 0.4,
+      height: 0.03,
+      fontname: "NotoSans-Regular",
+      size: 12,
+      color: "#111827",
+      bold: false,
+      italic: false,
+      editable: true,
+      reason: "",
+    };
+    setCustomBlocks((prev) => [...prev, blk]);
+    setSelectedBlock(blk);
+    upsertBlockEdit(blk, { new_text: "New text" });
+  };
+
+  const deleteCustomBlock = (id: string) => {
+    setCustomBlocks((prev) => prev.filter((b) => b.id !== id));
+    const next = { ...editsMap };
+    delete next[id];
+    commitEdits(next);
+    if (selectedBlock?.id === id) setSelectedBlock(null);
+  };
+
+  const wrapPreviewLines = (text: string, maxWidthPx: number, fontSizePx: number): string[] => {
+    const avgCharW = Math.max(4.5, fontSizePx * 0.54);
+    const maxChars = Math.max(12, Math.floor(maxWidthPx / avgCharW));
+    const out: string[] = [];
+    for (const rawLine of text.replace(/\r\n/g, "\n").split("\n")) {
+      if (!rawLine) {
+        out.push("");
+        continue;
+      }
+      if (rawLine.length <= maxChars) {
+        out.push(rawLine);
+        continue;
+      }
+      const words = rawLine.split(" ");
+      let cur = "";
+      for (const w of words) {
+        const cand = cur ? `${cur} ${w}` : w;
+        if (cur && cand.length > maxChars) {
+          out.push(cur);
+          cur = w;
+        } else {
+          cur = cand;
+        }
+      }
+      if (cur) out.push(cur);
+    }
+    return out.length ? out : [""];
+  };
 
   useEffect(() => {
     setLoadError("");
@@ -187,6 +248,9 @@ export const TextEditorCanvas: React.FC<TextEditorCanvasProps> = ({
         <button type="button" className="btn btn-sm" disabled={histIdx >= history.length - 1} onClick={redo}>
           <Redo2 size={14} /> Redo
         </button>
+        <button type="button" className="btn btn-sm btn-primary" onClick={addNewTextBlock}>
+          <Plus size={14} /> Add text
+        </button>
       </div>
 
       {selectedBlock && (
@@ -211,12 +275,21 @@ export const TextEditorCanvas: React.FC<TextEditorCanvasProps> = ({
               >
                 Font: {selectedBlock.fontname}
               </span>
-              <input
-                type="text"
+              <textarea
+                rows={2}
                 aria-label="Edit block text"
+                placeholder="Type text (press Enter for a new line)"
                 value={currentEdit?.new_text ?? selectedBlock.text}
                 onChange={(e) => upsertBlockEdit(selectedBlock, { new_text: e.target.value })}
-                style={{ flex: "1 1 220px", padding: "6px 10px", borderRadius: 6, border: "1px solid var(--border-strong)" }}
+                style={{
+                  flex: "1 1 260px",
+                  padding: "6px 10px",
+                  borderRadius: 6,
+                  border: "1px solid var(--border-strong)",
+                  fontFamily: "inherit",
+                  fontSize: "0.9rem",
+                  resize: "vertical",
+                }}
               />
               <label style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: "0.82rem" }}>
                 Size
@@ -255,6 +328,16 @@ export const TextEditorCanvas: React.FC<TextEditorCanvasProps> = ({
               <span style={{ fontSize: "0.78rem", color: "var(--muted)", display: "inline-flex", alignItems: "center", gap: 4 }}>
                 <Move size={13} /> Drag block to move
               </span>
+              {selectedBlock.id.startsWith("custom_") && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  style={{ color: "var(--danger)", borderColor: "var(--danger)" }}
+                  onClick={() => deleteCustomBlock(selectedBlock.id)}
+                >
+                  <Trash2 size={13} /> Delete
+                </button>
+              )}
             </>
           )}
         </div>
@@ -271,7 +354,9 @@ export const TextEditorCanvas: React.FC<TextEditorCanvasProps> = ({
             const rect = e.currentTarget.getBoundingClientRect();
             const nx = Math.max(0, Math.min(0.95, (e.clientX - rect.left) / rect.width - dragOffset[0]));
             const ny = Math.max(0, Math.min(0.95, (e.clientY - rect.top) / rect.height - dragOffset[1]));
-            const blk = pageInfo?.blocks.find((b) => b.id === dragBlockId);
+            const blk =
+              pageInfo?.blocks.find((b) => b.id === dragBlockId) ||
+              customBlocks.find((b) => b.id === dragBlockId);
             if (blk) {
               const prev = editsMap[blk.id];
               const next = {
@@ -300,12 +385,18 @@ export const TextEditorCanvas: React.FC<TextEditorCanvasProps> = ({
           }}
           onPointerUp={() => setDragBlockId(null)}
         >
-          {pageInfo?.blocks.map((b) => {
+          {[...(pageInfo?.blocks ?? []), ...customBlocks.filter((b) => b.page === pageNum)].map((b) => {
             const ed = editsMap[b.id];
             const bx = (ed?.new_x ?? b.x) * dims.width;
             const by = (ed?.new_y ?? b.y) * dims.height;
-            const bw = b.width * dims.width;
-            const bh = b.height * dims.height;
+            const fontSizePx = Math.max(8, (ed?.size ?? b.size) * 1.15);
+            const lineHeightPx = fontSizePx * 1.25;
+            const origW = b.width * dims.width;
+            const availRightPx = Math.max(60, dims.width - bx - 16);
+            const maxWrapW = origW > 0 ? Math.min(availRightPx, Math.max(origW, 220)) : availRightPx;
+            const lines = ed ? wrapPreviewLines(ed.new_text, maxWrapW, fontSizePx) : [];
+            const bw = ed ? Math.max(origW, Math.min(maxWrapW, Math.max(...lines.map((l) => l.length * fontSizePx * 0.56), 40))) : origW;
+            const bh = ed ? Math.max(b.height * dims.height, lines.length * lineHeightPx + 4) : b.height * dims.height;
             const isSel = selectedBlock?.id === b.id;
             const isHov = hoveredId === b.id;
 
@@ -358,13 +449,17 @@ export const TextEditorCanvas: React.FC<TextEditorCanvasProps> = ({
                 {ed && (
                   <text
                     x={bx}
-                    y={by + bh * 0.82}
+                    y={by + fontSizePx * 0.92}
                     fill={ed.color}
-                    fontSize={Math.max(8, ed.size * 1.1)}
+                    fontSize={fontSizePx}
                     fontWeight={ed.bold ? "bold" : "normal"}
                     fontStyle={ed.italic ? "italic" : "normal"}
                   >
-                    {ed.new_text}
+                    {lines.map((line, idx) => (
+                      <tspan key={idx} x={bx} dy={idx === 0 ? 0 : lineHeightPx}>
+                        {line || " "}
+                      </tspan>
+                    ))}
                   </text>
                 )}
               </g>

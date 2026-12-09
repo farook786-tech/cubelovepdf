@@ -356,11 +356,14 @@ def _strip_text_from_stream(
     # Convert normalized top-left target boxes into PDF bottom-left coordinate rects
     pdf_targets: list[tuple[float, float, float, float, str]] = []
     for t in targets:
+        old_t = str(t.get("old_text", ""))
+        if not old_t.strip():
+            continue
         tx0 = float(t["orig_x"]) * page_width - 4.0
         tx1 = (float(t["orig_x"]) + float(t["orig_width"])) * page_width + 4.0
         ty1 = page_height - float(t["orig_y"]) * page_height + 5.0
         ty0 = page_height - (float(t["orig_y"]) + float(t["orig_height"])) * page_height - 5.0
-        pdf_targets.append((tx0, ty0, tx1, ty1, str(t.get("old_text", ""))))
+        pdf_targets.append((tx0, ty0, tx1, ty1, old_t))
 
     kept_instructions: list[Any] = []
     removed_count = 0
@@ -811,7 +814,9 @@ def apply_pdf_text_edits(
             embedded_ttfs = _extract_embedded_ttfs(page)
 
             # 1. Surgically remove original text operators from page & Form XObjects
-            _strip_text_from_stream(pdf, page, res, ph, pw, page_edits)
+            strip_targets = [ed for ed in page_edits if str(ed.get("old_text", "")).strip()]
+            if strip_targets:
+                _strip_text_from_stream(pdf, page, res, ph, pw, strip_targets)
 
             # 2. Group new text runs by matched embedded font or Noto fallback, shape with HarfBuzz, subset with fontTools
             if "/Resources" not in page:
@@ -833,42 +838,87 @@ def apply_pdf_text_edits(
                 font_size = max(6.0, min(float(ed.get("size", 12.0)), 96.0))
                 r, g, b = _hex_to_rgb_floats(str(ed.get("color", "#111827")))
                 x_pt = mb[0] + float(ed.get("new_x", ed.get("orig_x", 0.1))) * pw
-                # Baseline near bottom of box
-                y_pt = mb[3] - (float(ed.get("new_y", ed.get("orig_y", 0.1))) * ph + font_size * 0.9)
+                # Baseline near bottom of first line
+                base_y_pt = mb[3] - (float(ed.get("new_y", ed.get("orig_y", 0.1))) * ph + font_size * 0.9)
+                orig_w_pt = float(ed.get("orig_width", 0.0)) * pw
+                avail_right_pt = max(60.0, (mb[2] - 24.0) - x_pt)
+                max_line_w_pt = min(avail_right_pt, max(orig_w_pt, 220.0)) if orig_w_pt > 0 else avail_right_pt
 
-                cur_x = x_pt
-                for run_text, _ in _split_script_runs(new_text):
-                    matched_bytes = None
-                    if orig_fontname:
-                        for emb_name, emb_bytes in embedded_ttfs.items():
-                            if (orig_fontname == emb_name or orig_fontname in emb_name or emb_name in orig_fontname) and _embedded_font_covers_text(emb_bytes, run_text):
-                                matched_bytes = emb_bytes
-                                font_key = f"emb:{emb_name}"
-                                font_label = emb_name
-                                matched_fonts_used.add(emb_name)
-                                break
+                def _measure_run_pt(sample: str) -> float:
+                    if not sample:
+                        return 0.0
+                    total_w = 0.0
+                    for rt, _ in _split_script_runs(sample):
+                        m_bytes = None
+                        if orig_fontname:
+                            for emb_name, emb_bytes in embedded_ttfs.items():
+                                if (orig_fontname == emb_name or orig_fontname in emb_name or emb_name in orig_fontname) and _embedded_font_covers_text(emb_bytes, rt):
+                                    m_bytes = emb_bytes
+                                    break
+                        if m_bytes is None:
+                            m_bytes = _load_hb_font_bytes(str(_select_noto_font(rt, bold=bold, italic=italic)))
+                        sh, _ = _shape_run_harfbuzz_bytes(rt, m_bytes)
+                        total_w += sum(s[1] for s in sh) * (font_size / 1000.0)
+                    return total_w
 
-                    if matched_bytes is None:
-                        fpath = _select_noto_font(run_text, bold=bold, italic=italic)
-                        matched_bytes = _load_hb_font_bytes(str(fpath))
-                        font_key = f"noto:{fpath.name}"
-                        font_label = fpath.stem
-                        fallback_fonts_used.add(fpath.name)
+                wrapped_lines: list[str] = []
+                for raw_line in new_text.replace("\r\n", "\n").split("\n"):
+                    if not raw_line:
+                        wrapped_lines.append("")
+                        continue
+                    if _measure_run_pt(raw_line) <= max_line_w_pt:
+                        wrapped_lines.append(raw_line)
+                        continue
+                    words = raw_line.split(" ")
+                    cur_line = ""
+                    for word in words:
+                        candidate = word if not cur_line else f"{cur_line} {word}"
+                        if cur_line and _measure_run_pt(candidate) > max_line_w_pt:
+                            wrapped_lines.append(cur_line)
+                            cur_line = word
+                        else:
+                            cur_line = candidate
+                    if cur_line:
+                        wrapped_lines.append(cur_line)
 
-                    shaped, gid_to_uni = _shape_run_harfbuzz_bytes(run_text, matched_bytes)
-                    adv_total = sum(s[1] for s in shaped) * (font_size / 1000.0)
-                    bucket = font_runs.setdefault(font_key, {"bytes": matched_bytes, "label": font_label, "runs": []})
-                    bucket["runs"].append(
-                        {
-                            "shaped": shaped,
-                            "gid_to_uni": gid_to_uni,
-                            "font_size": font_size,
-                            "rgb": (r, g, b),
-                            "x": cur_x,
-                            "y": y_pt,
-                        }
-                    )
-                    cur_x += adv_total
+                line_step_pt = font_size * 1.25
+                for line_idx, line_text in enumerate(wrapped_lines):
+                    if not line_text:
+                        continue
+                    y_pt = base_y_pt - line_idx * line_step_pt
+                    cur_x = x_pt
+                    for run_text, _ in _split_script_runs(line_text):
+                        matched_bytes = None
+                        if orig_fontname:
+                            for emb_name, emb_bytes in embedded_ttfs.items():
+                                if (orig_fontname == emb_name or orig_fontname in emb_name or emb_name in orig_fontname) and _embedded_font_covers_text(emb_bytes, run_text):
+                                    matched_bytes = emb_bytes
+                                    font_key = f"emb:{emb_name}"
+                                    font_label = emb_name
+                                    matched_fonts_used.add(emb_name)
+                                    break
+
+                        if matched_bytes is None:
+                            fpath = _select_noto_font(run_text, bold=bold, italic=italic)
+                            matched_bytes = _load_hb_font_bytes(str(fpath))
+                            font_key = f"noto:{fpath.name}"
+                            font_label = fpath.stem
+                            fallback_fonts_used.add(fpath.name)
+
+                        shaped, gid_to_uni = _shape_run_harfbuzz_bytes(run_text, matched_bytes)
+                        adv_total = sum(s[1] for s in shaped) * (font_size / 1000.0)
+                        bucket = font_runs.setdefault(font_key, {"bytes": matched_bytes, "label": font_label, "runs": []})
+                        bucket["runs"].append(
+                            {
+                                "shaped": shaped,
+                                "gid_to_uni": gid_to_uni,
+                                "font_size": font_size,
+                                "rgb": (r, g, b),
+                                "x": cur_x,
+                                "y": y_pt,
+                            }
+                        )
+                        cur_x += adv_total
 
             overlay_cmds: list[str] = ["q"]
             for f_idx, bucket in enumerate(font_runs.values()):
