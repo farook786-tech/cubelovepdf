@@ -35,7 +35,6 @@ SUPPORTED_TOOLS = {
     "jpg_to_pdf",
     "pdf_to_jpg",
     "protect",
-    "unlock",
     "edit",
     "page_numbers",
     "watermark",

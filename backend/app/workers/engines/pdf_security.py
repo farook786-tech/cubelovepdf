@@ -23,19 +23,3 @@ def protect_pdf(
             encryption=pikepdf.Encryption(owner=password, user=password, R=6),
         )
     return {"encrypted": True, "algorithm": "AES-256"}
-
-
-def unlock_pdf(
-    input_path: Path,
-    output_path: Path,
-    password: str | None,
-    progress_cb: Callable[[int, str], None] | None = None,
-) -> dict:
-    if not password:
-        raise DocumentProcessingError("Please enter the PDF password to unlock it.")
-
-    with open_pdf_safe(input_path, password=password) as pdf:
-        if progress_cb:
-            progress_cb(70, "Removing password protection")
-        pdf.save(output_path)
-    return {"unlocked": True}

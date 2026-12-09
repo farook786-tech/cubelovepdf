@@ -21,7 +21,6 @@ import {
   ShieldOff,
   Stamp,
   Trash2,
-  Unlock,
   ZoomIn,
 } from "lucide-react";
 
@@ -219,17 +218,6 @@ export const TOOLS: ToolDef[] = [
     multiple: false,
     minFiles: 1,
     icon: Lock,
-    serverOnly: true,
-  },
-  {
-    id: "unlock",
-    name: "Unlock PDF",
-    description: "Remove password protection using your password.",
-    category: "Security & Edit",
-    accept: ".pdf,application/pdf",
-    multiple: false,
-    minFiles: 1,
-    icon: Unlock,
     serverOnly: true,
   },
   {

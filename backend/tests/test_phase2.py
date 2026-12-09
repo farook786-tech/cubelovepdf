@@ -134,7 +134,7 @@ def test_jpg_to_pdf_and_pdf_to_jpg(client: TestClient):
         assert len(zf.namelist()) == 2
 
 
-def test_protect_and_unlock_pdf_never_stores_password(client: TestClient):
+def test_protect_pdf_never_stores_password_and_unlock_removed(client: TestClient):
     pdf_bytes = make_sample_pdf(["Secret Content"])
     f_pdf = _upload(client, "plain.pdf", pdf_bytes, "application/pdf")
     secret_pw = "CorrectHorseBattery99!"
@@ -148,21 +148,19 @@ def test_protect_and_unlock_pdf_never_stores_password(client: TestClient):
         dump = "\n".join(str(r) for r in conn.execute("SELECT * FROM jobs").fetchall())
         assert secret_pw not in dump
 
-    # Download encrypted PDF and verify it requires password
+    # Download encrypted PDF and verify it requires the password
     dl_enc = client.get(f"/api/files/{enc_file_id}/download")
     assert dl_enc.status_code == 200
-    f_enc = _upload(client, "locked.pdf", dl_enc.content, "application/pdf")
-
-    # Wrong password fails cleanly
-    j_wrong = _run_job(client, "unlock", [f_enc], {"password": "wrong-password"})
-    assert j_wrong["status"] == "failed"
-
-    # Correct password unlocks
-    j_unlock = _run_job(client, "unlock", [f_enc], {"password": secret_pw})
-    assert j_unlock["status"] == "done"
-    dl_un = client.get(f"/api/files/{j_unlock['result_file_id']}/download")
-    with pikepdf.open(io.BytesIO(dl_un.content)) as p:
+    with pikepdf.open(io.BytesIO(dl_enc.content), password=secret_pw) as p:
         assert len(p.pages) == 1
+
+    # Verify unlock tool is removed
+    res = client.post(
+        "/api/jobs",
+        headers=csrf_headers(client),
+        json={"tool": "unlock", "input_file_ids": [f_pdf], "options": {"password": secret_pw}},
+    )
+    assert res.status_code == 400
 
 
 def test_excel_page_setup_preparation(tmp_path: Path):

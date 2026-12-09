@@ -166,10 +166,10 @@ export const ToolOptionsFields: React.FC<ToolOptionsProps> = ({ toolId, options,
         </label>
       )}
 
-      {(toolId === "protect" || toolId === "unlock") && (
+      {toolId === "protect" && (
         <>
           <label className="field">
-            {toolId === "protect" ? "Password (AES-256)" : "PDF Password"}
+            Password (AES-256)
             <input
               type="password"
               value={String(options.password || "")}

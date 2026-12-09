@@ -31,7 +31,7 @@ from app.workers.engines.pdf_core import (
     rotate_pdf,
     split_pdf,
 )
-from app.workers.engines.pdf_security import protect_pdf, unlock_pdf
+from app.workers.engines.pdf_security import protect_pdf
 from app.workers.engines.redact import redact_pdf
 from app.workers.engines.upscale import upscale_images
 
@@ -243,9 +243,6 @@ def process_job(self, job_id: str, options: dict[str, Any] | None = None) -> dic
         elif tool == "protect":
             pw = pop_ephemeral_secret(job_id)
             meta = protect_pdf(input_paths[0], out_path, password=pw, progress_cb=progress_cb)
-        elif tool == "unlock":
-            pw = pop_ephemeral_secret(job_id)
-            meta = unlock_pdf(input_paths[0], out_path, password=pw, progress_cb=progress_cb)
         elif tool == "page_numbers":
             meta = add_page_numbers(
                 input_paths[0],
