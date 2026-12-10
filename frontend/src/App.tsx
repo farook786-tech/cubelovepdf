@@ -425,11 +425,13 @@ export function App() {
                   <Box size={15} aria-hidden="true" /> CUBE team tools
                 </span>
                 <h1 className="home-title">
-                  Cube tools.
+                  Cube tools<span className="punct">.</span>
                   <br />
-                  <mark>{TOOLS.length} tools,</mark>
+                  <mark>
+                    {TOOLS.length} tools<span className="punct">,</span>
+                  </mark>
                   <br />
-                  one place.
+                  one place<span className="punct">.</span>
                 </h1>
                 <p className="home-sub">
                   PDF, Word, Excel, PowerPoint, images, video and audio.{" "}
