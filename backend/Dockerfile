@@ -38,4 +38,5 @@ RUN mkdir -p /data/uploads /data/results && chown -R appuser:appuser /data /app
 USER appuser
 
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Only nginx can reach the api (internal network), so trust its X-Forwarded-For: rate limits then count per user, not for everyone at once
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips=*"]

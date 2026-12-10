@@ -37,3 +37,28 @@ describe("static browserEngine and registry", () => {
     expect(recent.length).toBeGreaterThanOrEqual(2);
   });
 });
+
+// jsdom's Blob lacks arrayBuffer(); real browsers have it
+if (!Blob.prototype.arrayBuffer) {
+  Blob.prototype.arrayBuffer = function (this: Blob) {
+    return new Promise<ArrayBuffer>((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result as ArrayBuffer);
+      r.onerror = () => reject(r.error);
+      r.readAsArrayBuffer(this);
+    });
+  };
+}
+
+describe("static Edit PDF", () => {
+  it("adds typed text (Add text / Replace Area), not only shapes", async () => {
+    const { PDFDocument } = await import("pdf-lib");
+    const src = await PDFDocument.create();
+    src.addPage([600, 800]);
+    const up = await staticUploadFile(new File([new Uint8Array(await src.save())], "a.pdf", { type: "application/pdf" }));
+    const edit = { page: 1, old_text: "", new_text: "HELLO\nWORLD", new_x: 0.1, new_y: 0.1, size: 20, color: "#ff0000" };
+    const job = await runStaticJob("edit", [up.id], { edits: [edit], items: [{ page: 1, type: "erase", x: 0.1, y: 0.1, width: 0.5, height: 0.1, color: "auto" }] }, () => {});
+    expect(job.message).toBe("Done");
+    await expect(runStaticJob("edit", [up.id], { edits: [{ ...edit, new_text: "தமிழ்" }] }, () => {})).resolves.toMatchObject({ status: "failed" });
+  });
+});

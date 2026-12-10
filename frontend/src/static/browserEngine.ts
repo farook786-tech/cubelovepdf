@@ -581,8 +581,14 @@ export async function runStaticJob(
       const doc = await PDFDocument.load(await inputs[0].blob.arrayBuffer());
       const font = await doc.embedFont(StandardFonts.Helvetica);
       const items = (options.items as Array<Record<string, unknown>> | undefined) || [];
+      const edits = (options.edits as Array<Record<string, unknown>> | undefined) || [];
+      if (items.length === 0 && edits.length === 0) throw new Error("Add at least one text edit, patch, or annotation first.");
       const pages = doc.getPages();
-      for (const it of items) {
+      const boldFont = await doc.embedFont(StandardFonts.HelveticaBold);
+      // Same order as the server: patches under the new text, other annotations on top
+      const split = items.reduce((last, it, i) => (it.type === "erase" ? i + 1 : last), 0);
+      const drawItems = (list: Array<Record<string, unknown>>) => {
+      for (const it of list) {
         const p = pages[Number(it.page || 1) - 1];
         if (!p) continue;
         const { width: pw, height: ph } = p.getSize();
@@ -600,7 +606,8 @@ export async function runStaticJob(
           const h = Number(it.height || 0.05) * ph;
           const x = Number(it.x || 0.1) * pw;
           const y = ph - (Number(it.y || 0.1) * ph + h);
-          p.drawRectangle({ x, y, width: w, height: h, color: rgb(r, g, b) });
+          const fill = it.color === "auto" ? rgb(1, 1, 1) : rgb(r, g, b);
+          p.drawRectangle({ x, y, width: w, height: h, color: fill });
         } else if (it.type === "rect" || it.type === "highlight") {
           const w = Number(it.width || 0.2) * pw;
           const h = Number(it.height || 0.05) * ph;
@@ -634,6 +641,41 @@ export async function runStaticJob(
           }
         }
       }
+      };
+      drawItems(items.slice(0, split));
+      // Text typed with "Add text" / "Replace Area"
+      for (const ed of edits) {
+        const text = String(ed.new_text || "");
+        const p = pages[Number(ed.page || 1) - 1];
+        if (!p || !text) continue;
+        const { width: pw, height: ph } = p.getSize();
+        if (String(ed.old_text || "")) {
+          p.drawRectangle({
+            x: Number(ed.orig_x || 0) * pw,
+            y: ph - (Number(ed.orig_y || 0) + Number(ed.orig_height || 0)) * ph,
+            width: Number(ed.orig_width || 0) * pw,
+            height: Number(ed.orig_height || 0) * ph,
+            color: rgb(1, 1, 1),
+          });
+        }
+        const size = Math.max(6, Math.min(Number(ed.size || 14), 96));
+        const [r, g, b] = hexToRgbNorm(String(ed.color || "#111827"));
+        const f = ed.bold ? boldFont : font;
+        text.replace(/\r\n/g, "\n").split("\n").forEach((line, i) => {
+          try {
+            p.drawText(line, {
+              x: Number(ed.new_x ?? ed.orig_x ?? 0.1) * pw,
+              y: ph - Number(ed.new_y ?? ed.orig_y ?? 0.1) * ph - size - i * size * 1.25,
+              size,
+              font: f,
+              color: rgb(r, g, b),
+            });
+          } catch {
+            throw new Error("Browser-only mode can only add English letters. Use the server version for Tamil or other scripts.");
+          }
+        });
+      }
+      drawItems(items.slice(split));
       outBlob = new Blob([new Uint8Array(await doc.save())], { type: "application/pdf" });
     } else if (tool === "redact") {
       const boxes = (options.boxes as Array<{ page: number; x: number; y: number; width: number; height: number }> | undefined) || [];
