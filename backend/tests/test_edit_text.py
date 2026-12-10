@@ -710,3 +710,64 @@ def test_scanned_pdf_foxit_style_ocr_detection_and_edit(client: TestClient):
     with pdfplumber.open(io.BytesIO(dl.content)) as p:
         txt = p.pages[0].extract_text() or ""
         assert "District Medical Center" in txt
+
+
+def _scan_pdf(text: str, font_name: str) -> bytes:
+    from PIL import Image, ImageDraw, ImageFont
+    from reportlab.lib.utils import ImageReader
+    from app.config import settings
+
+    img = Image.new("RGB", (1200, 900), "white")
+    font = ImageFont.truetype(str(settings.FONTS_DIR / font_name), 48)
+    ImageDraw.Draw(img).text((100, 120), text, fill="black", font=font)
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=(600, 450))
+    c.drawImage(ImageReader(img), 0, 0, width=600, height=450)
+    c.save()
+    return buf.getvalue()
+
+
+def test_replace_area_text_is_visible_above_patch(client: TestClient):
+    import numpy as np
+    import pypdfium2 as pdfium
+
+    fid = _upload_pdf(client, "replace.pdf", _scan_pdf("OLD SCANNED LINE", "NotoSans-Regular.ttf"))
+    box = {"x": 0.05, "y": 0.1, "width": 0.8, "height": 0.12}
+    edit = {
+        "page": 1, "old_text": "", "new_text": "NEW", "size": 24, "color": "#ff0000", "fontname": "NotoSans-Regular",
+        "orig_x": box["x"], "orig_y": box["y"], "orig_width": box["width"], "orig_height": box["height"],
+        "new_x": box["x"], "new_y": box["y"], "bold": False, "italic": False,
+    }
+    items = [
+        {"page": 1, "type": "erase", **box, "color": "auto"},
+        {"page": 1, "type": "rect", "x": 0.1, "y": 0.6, "width": 0.3, "height": 0.2, "color": "#0000ff"},
+    ]
+    res = client.post(
+        "/api/jobs",
+        json={"tool": "edit", "input_file_ids": [fid], "options": {"edits": [edit], "items": items}},
+        headers=csrf_headers(client),
+    )
+    job = client.get(f"/api/jobs/{res.json()['id']}").json()
+    assert job["status"] == "done", job["message"]
+    assert job["result_meta"]["items_applied"] == 2
+    dl = client.get(f"/api/files/{job['result_file_id']}/download")
+    rgb = np.asarray(pdfium.PdfDocument(dl.content)[0].render(scale=2).to_pil().convert("RGB")).astype(int)
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    assert ((r > 200) & (g < 80) & (b < 80)).sum() > 100, "new text is hidden"
+    assert ((b > 200) & (r < 80) & (g < 80)).sum() > 100, "rectangle is missing"
+    assert (rgb.max(axis=2) < 80).sum() == 0, "old scanned text is still visible"
+
+
+def test_scanned_tamil_text_is_detected(client: TestClient):
+    import pytesseract
+    from app.workers.engines.ocr import find_tesseract, tessdata_config
+
+    if not find_tesseract():
+        pytest.skip("Tesseract not installed")
+    pytesseract.pytesseract.tesseract_cmd = find_tesseract()
+    tessdata_config()
+    if "tam" not in pytesseract.get_languages():
+        pytest.skip("Tamil language data not installed")
+    fid = _upload_pdf(client, "tamil.pdf", _scan_pdf("தமிழ் வணக்கம்", "NotoSansTamil-Regular.ttf"))
+    text = " ".join(b["text"] for b in _inspect(client, fid)["pages"][0]["blocks"])
+    assert any("஀" <= ch <= "௿" for ch in text), text

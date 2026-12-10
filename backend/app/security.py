@@ -55,6 +55,7 @@ ALLOWED_MIME_TYPES = {
     "audio/wav",
     "audio/x-wav",
     "audio/flac",
+    "audio/x-flac",
     "audio/mp4",
     "audio/x-m4a",
 }

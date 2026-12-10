@@ -9,3 +9,6 @@ data/
 nginx/certs/*.key
 nginx/certs/*.crt
 nginx/certs/*.pem
+docker/certs/*.key
+docker/certs/*.crt
+docker/certs/*.pem

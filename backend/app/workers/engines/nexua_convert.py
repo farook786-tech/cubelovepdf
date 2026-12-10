@@ -612,7 +612,8 @@ def run_nexua_conversion(
             final = output_path.with_suffix(".zip")
             with zipfile.ZipFile(final, "w", compression=zipfile.ZIP_DEFLATED) as zf:
                 for fp in tmp_dir.rglob("*"):
-                    if fp.is_file():
+                    # A symlink in the archive could point at any file on the server
+                    if fp.is_file() and not fp.is_symlink():
                         zf.write(fp, arcname=fp.relative_to(tmp_dir))
             return final, ".zip", "application/zip", "archive.zip", {}
 

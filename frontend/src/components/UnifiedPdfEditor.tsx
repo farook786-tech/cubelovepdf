@@ -67,6 +67,7 @@ export const UnifiedPdfEditor: React.FC<UnifiedPdfEditorProps> = ({
   const items = currentSnap.items;
 
   const [dragBlockId, setDragBlockId] = useState<string | null>(null);
+  const dragStart = useRef<[number, number]>([0, 0]);
   const [dragOffset, setDragOffset] = useState<[number, number]>([0, 0]);
   const [drawingShape, setDrawingShape] = useState<EditItem | null>(null);
   const [replacingRect, setReplacingRect] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
@@ -496,6 +497,7 @@ export const UnifiedPdfEditor: React.FC<UnifiedPdfEditorProps> = ({
             const rect = e.currentTarget.getBoundingClientRect();
             const px = (e.clientX - rect.left) / rect.width;
             const py = (e.clientY - rect.top) / rect.height;
+            dragStart.current = [px, py];
             if (mode === "image") {
               if (!pendingImageData) return;
               commit({
@@ -564,8 +566,7 @@ export const UnifiedPdfEditor: React.FC<UnifiedPdfEditorProps> = ({
             }
 
             if (replacingRect) {
-              const sx = replacingRect.x;
-              const sy = replacingRect.y;
+              const [sx, sy] = dragStart.current;
               setReplacingRect({
                 x: Math.min(sx, px),
                 y: Math.min(sy, py),
@@ -578,8 +579,7 @@ export const UnifiedPdfEditor: React.FC<UnifiedPdfEditorProps> = ({
             if (drawingShape.type === "draw") {
               setDrawingShape({ ...drawingShape, points: [...(drawingShape.points || []), [px, py]] });
             } else {
-              const sx = drawingShape.x ?? px;
-              const sy = drawingShape.y ?? py;
+              const [sx, sy] = dragStart.current;
               setDrawingShape({ ...drawingShape, width: Math.abs(px - sx), height: Math.abs(py - sy), x: Math.min(sx, px), y: Math.min(sy, py) });
             }
           }}

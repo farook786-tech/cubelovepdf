@@ -295,8 +295,7 @@ def inspect_pdf_text(input_path: Path) -> dict[str, Any]:
 
                         pytesseract.pytesseract.tesseract_cmd = tess
                         tcfg = tessdata_config()
-                        local_tam = Path(__file__).resolve().parents[3] / "tessdata" / "tam.traineddata"
-                        ocr_lang = "eng+tam" if local_tam.exists() else "eng"
+                        ocr_lang = "eng+tam" if "tam" in pytesseract.get_languages() else "eng"
 
                         fdoc = pdfium.PdfDocument(str(input_path))
                         try:

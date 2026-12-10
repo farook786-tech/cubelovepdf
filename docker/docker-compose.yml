@@ -44,6 +44,7 @@ services:
       context: ..
       dockerfile: docker/backend.Dockerfile
     command: celery -A app.workers.celery_app worker --loglevel=warning --concurrency=4
+    init: true  # reap LibreOffice helper zombies, otherwise they use up the pids limit
     env_file:
       - .env
     volumes:
@@ -56,12 +57,12 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
-    pids_limit: 128
     deploy:
       resources:
         limits:
           cpus: "2.0"
           memory: 2G
+          pids: 128
     restart: unless-stopped
 
   beat:

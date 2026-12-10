@@ -12,6 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     tesseract-ocr-tam \
     qpdf \
     ffmpeg \
+    libarchive-tools \
     libgomp1 \
     fonts-dejavu-core \
     fonts-liberation \

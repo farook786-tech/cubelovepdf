@@ -1,12 +1,17 @@
 import io
 import json
+import shutil
+import tarfile
+import zipfile
 
 import docx
 import openpyxl
+import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 from pptx import Presentation
 
+from app.workers.engines.nexua_convert import run_nexua_conversion
 from tests.conftest import csrf_headers, make_sample_pdf
 
 
@@ -139,4 +144,33 @@ def test_nexua_svg_ebook_and_ffmpeg_audio_video(client: TestClient):
     j_mp3 = _run(client, "wav_to_mp3", f_wav)
     dl_mp3 = client.get(f"/api/files/{j_mp3['result_file_id']}/download")
     f_mp3 = _upload(client, "tone.mp3", dl_mp3.content, "audio/mpeg")
-    _run(client, "mp3_to_flac", f_mp3)
+    j_flac = _run(client, "mp3_to_flac", f_mp3)
+
+    # FLAC upload -> MP3, and speech recognition with the bundled Vosk model
+    dl_flac = client.get(f"/api/files/{j_flac['result_file_id']}/download")
+    _run(client, "flac_to_mp3", _upload(client, "tone.flac", dl_flac.content, "audio/flac"))
+    _run(client, "audio_to_text", f_wav)
+
+
+def test_avif_to_jpg(client: TestClient):
+    buf = io.BytesIO()
+    Image.new("RGB", (40, 30), (200, 30, 30)).save(buf, format="AVIF")
+    j = _run(client, "avif_to_jpg", _upload(client, "pic.avif", buf.getvalue(), "image/avif"))
+    dl = client.get(f"/api/files/{j['result_file_id']}/download")
+    with Image.open(io.BytesIO(dl.content)) as out:
+        assert out.format == "JPEG" and out.size == (40, 30)
+
+
+def test_rar_to_zip_skips_symlinks(tmp_path):
+    if not shutil.which("bsdtar"):
+        pytest.skip("bsdtar not installed")
+    # No free tool writes RAR; bsdtar detects the real format, so a tar exercises the same extraction path
+    (tmp_path / "ok.txt").write_text("hello")
+    (tmp_path / "leak.txt").symlink_to("/etc/passwd")
+    archive = tmp_path / "a.rar"
+    with tarfile.open(archive, "w") as tf:
+        tf.add(tmp_path / "ok.txt", "ok.txt")
+        tf.add(tmp_path / "leak.txt", "leak.txt")
+    final, *_ = run_nexua_conversion("rar_to_zip", archive, tmp_path / "out", {})
+    with zipfile.ZipFile(final) as zf:
+        assert zf.namelist() == ["ok.txt"]

@@ -1,0 +1,2 @@
+# Model files must stay byte-identical (no CRLF conversion on Windows)
+models/** -text

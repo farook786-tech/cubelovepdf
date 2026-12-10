@@ -292,22 +292,29 @@ def process_job(self, job_id: str, options: dict[str, Any] | None = None) -> dic
             if not edits_list and not items_list:
                 raise DocumentProcessingError("Add at least one text edit, patch, or annotation first.")
             if edits_list and items_list:
+                # Patches go under the new text (as in the editor), other annotations on top of it.
+                # Items up to the last patch stay together so a patch still covers what was drawn before it.
+                split = max((i + 1 for i, it in enumerate(items_list) if it.get("type") == "erase"), default=0)
+                tmp_patched = out_path.with_suffix(".patched.pdf")
                 tmp_edited = out_path.with_suffix(".text_edited.pdf")
-                meta = apply_pdf_text_edits(
-                    input_paths[0],
-                    tmp_edited,
-                    edits=edits_list,
-                    confirm_break_signature=bool(options.get("confirm_break_signature", False)),
-                    progress_cb=progress_cb,
-                )
-                ann_meta = apply_edit_annotations(
-                    tmp_edited,
-                    out_path,
-                    items=items_list,
-                    progress_cb=progress_cb,
-                )
-                tmp_edited.unlink(missing_ok=True)
-                meta["items_applied"] = ann_meta.get("items", len(items_list))
+                try:
+                    if split:
+                        apply_edit_annotations(input_paths[0], tmp_patched, items=items_list[:split], progress_cb=progress_cb)
+                    meta = apply_pdf_text_edits(
+                        tmp_patched if split else input_paths[0],
+                        tmp_edited,
+                        edits=edits_list,
+                        confirm_break_signature=bool(options.get("confirm_break_signature", False)),
+                        progress_cb=progress_cb,
+                    )
+                    if items_list[split:]:
+                        apply_edit_annotations(tmp_edited, out_path, items=items_list[split:], progress_cb=progress_cb)
+                    else:
+                        tmp_edited.replace(out_path)
+                finally:
+                    tmp_patched.unlink(missing_ok=True)
+                    tmp_edited.unlink(missing_ok=True)
+                meta["items_applied"] = len(items_list)
             elif edits_list:
                 meta = apply_pdf_text_edits(
                     input_paths[0],

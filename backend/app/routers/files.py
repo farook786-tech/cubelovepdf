@@ -59,6 +59,7 @@ MIME_TO_EXT = {
     "audio/wav": ".wav",
     "audio/x-wav": ".wav",
     "audio/flac": ".flac",
+    "audio/x-flac": ".flac",
     "audio/mp4": ".m4a",
     "audio/x-m4a": ".m4a",
 }

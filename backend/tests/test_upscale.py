@@ -2,7 +2,6 @@ import io
 import time
 import tracemalloc
 import zipfile
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -164,10 +163,9 @@ def test_upscale_multi_file_zip(client: TestClient):
 
 
 def test_upscale_ai_real_models_tiling_and_benchmark(client: TestClient):
-    models_dir = Path(__file__).resolve().parents[2] / "models"
-    settings.MODELS_DIR = models_dir
+    models_dir = settings.MODELS_DIR
     if not (models_dir / "realesrgan_x2.onnx").exists() or not (models_dir / "realesr-general-x4v3.onnx").exists():
-        pytest.fail("Real-ESRGAN ONNX models not found in ./models")
+        pytest.fail("Real-ESRGAN ONNX models not found in MODELS_DIR")
 
     # 1. Tile seam test: 300x300 smooth gradient (crosses 256px tile boundary)
     x = np.linspace(40, 215, 300, dtype=np.uint8)[None, :]
