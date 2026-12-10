@@ -63,6 +63,8 @@ def test_nexua_image_and_pdf_conversions(client: TestClient):
     dl_pptx = client.get(f"/api/files/{j_pptx['result_file_id']}/download")
     prs = Presentation(io.BytesIO(dl_pptx.content))
     assert len(prs.slides) == 1
+    # Text stays editable (text boxes, not a picture of the page)
+    assert any(sh.has_text_frame and "Hello CubeNexua" in sh.text_frame.text for sh in prs.slides[0].shapes)
 
 
 def test_nexua_document_spreadsheet_and_web_conversions(client: TestClient):
@@ -146,7 +148,7 @@ def test_nexua_svg_ebook_and_ffmpeg_audio_video(client: TestClient):
     f_mp3 = _upload(client, "tone.mp3", dl_mp3.content, "audio/mpeg")
     j_flac = _run(client, "mp3_to_flac", f_mp3)
 
-    # FLAC upload -> MP3, and speech recognition with the bundled Vosk model
+    # FLAC upload -> MP3, and speech recognition with the Whisper model
     dl_flac = client.get(f"/api/files/{j_flac['result_file_id']}/download")
     _run(client, "flac_to_mp3", _upload(client, "tone.flac", dl_flac.content, "audio/flac"))
     _run(client, "audio_to_text", f_wav)

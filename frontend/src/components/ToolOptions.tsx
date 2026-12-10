@@ -364,6 +364,20 @@ export const ToolOptionsFields: React.FC<ToolOptionsProps> = ({ toolId, files, o
         </label>
       )}
 
+      {toolId === "audio_to_text" && (
+        <label className="field">
+          Spoken language
+          <select
+            value={String(options.language || "auto")}
+            onChange={(e) => update({ language: e.target.value })}
+          >
+            <option value="auto">Detect automatically</option>
+            <option value="en">English</option>
+            <option value="ta">Tamil</option>
+          </select>
+        </label>
+      )}
+
       {(toolId === "pdf_to_word" || toolId === "pdf_to_excel") && (
         <div className="warning-box" style={{ marginTop: 0 }}>
           {toolId === "pdf_to_word"

@@ -1,13 +1,12 @@
 import os
 import shutil
-import subprocess
 import tempfile
 from pathlib import Path
 from typing import Callable
 
 import openpyxl
 
-from app.workers.engines.pdf_core import DocumentProcessingError
+from app.workers.engines.pdf_core import DocumentProcessingError, run_program
 
 
 def find_soffice() -> str | None:
@@ -51,6 +50,7 @@ def convert_office_to_pdf(
     fit_to_width: bool = True,
     orientation: str = "portrait",
     progress_cb: Callable[[int, str], None] | None = None,
+    cancel_cb: Callable[[], bool] | None = None,
 ) -> dict:
     soffice = find_soffice()
     if not soffice:
@@ -97,10 +97,7 @@ def convert_office_to_pdf(
         if "SYSTEMROOT" in os.environ:
             env["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
 
-        try:
-            proc = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=180)
-        except subprocess.TimeoutExpired:
-            raise DocumentProcessingError("Document conversion timed out.")
+        proc = run_program(cmd, cancel_cb=cancel_cb, env=env)
 
         if proc.returncode != 0:
             raise DocumentProcessingError("Document conversion failed; the file may be damaged.")
@@ -119,7 +116,13 @@ def convert_office_to_pdf(
     return {"converted_from": kind}
 
 
-def convert_libreoffice(input_path: Path, output_path: Path, target_ext: str) -> dict:
+def convert_libreoffice(
+    input_path: Path,
+    output_path: Path,
+    target_ext: str,
+    cancel_cb: Callable[[], bool] | None = None,
+    import_filter: str | None = None,
+) -> dict:
     soffice = find_soffice()
     if not soffice:
         raise DocumentProcessingError("LibreOffice is not installed on this server.")
@@ -136,6 +139,7 @@ def convert_libreoffice(input_path: Path, output_path: Path, target_ext: str) ->
             "--nodefault",
             "--nofirststartwizard",
             f"-env:UserInstallation={profile_dir.resolve().as_uri()}",
+            *([f"--infilter={import_filter}"] if import_filter else []),
             "--convert-to",
             ext,
             "--outdir",
@@ -154,7 +158,7 @@ def convert_libreoffice(input_path: Path, output_path: Path, target_ext: str) ->
         }
         if "SYSTEMROOT" in os.environ:
             env["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
-        proc = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=180)
+        proc = run_program(cmd, cancel_cb=cancel_cb, env=env)
         if proc.returncode != 0:
             raise DocumentProcessingError("LibreOffice conversion failed.")
         files = list(work_dir.glob(f"*.{ext}"))

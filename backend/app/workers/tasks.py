@@ -3,6 +3,8 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from celery.exceptions import SoftTimeLimitExceeded
+
 from app.config import settings
 from app.db import (
     fetch_expired_records,
@@ -213,7 +215,7 @@ def process_job(self, job_id: str, options: dict[str, Any] | None = None) -> dic
                     progress_cb=progress_cb,
                 )
         elif tool == "word_to_pdf":
-            meta = convert_office_to_pdf(input_paths[0], out_path, kind="word", progress_cb=progress_cb)
+            meta = convert_office_to_pdf(input_paths[0], out_path, kind="word", progress_cb=progress_cb, cancel_cb=cancel_cb)
         elif tool == "excel_to_pdf":
             meta = convert_office_to_pdf(
                 input_paths[0],
@@ -222,9 +224,10 @@ def process_job(self, job_id: str, options: dict[str, Any] | None = None) -> dic
                 fit_to_width=bool(options.get("fit_to_width", True)),
                 orientation=str(options.get("orientation", "portrait")),
                 progress_cb=progress_cb,
+                cancel_cb=cancel_cb,
             )
         elif tool == "ppt_to_pdf":
-            meta = convert_office_to_pdf(input_paths[0], out_path, kind="powerpoint", progress_cb=progress_cb)
+            meta = convert_office_to_pdf(input_paths[0], out_path, kind="powerpoint", progress_cb=progress_cb, cancel_cb=cancel_cb)
         elif tool == "jpg_to_pdf":
             meta = images_to_pdf(
                 input_paths,
@@ -441,9 +444,20 @@ def process_job(self, job_id: str, options: dict[str, Any] | None = None) -> dic
     except DocumentProcessingError as exc:
         if out_path.exists():
             out_path.unlink(missing_ok=True)
+        if cancel_cb():
+            # The user pressed Cancel: keep the job "cancelled" instead of reporting a failure
+            update_job(job_id, status="cancelled", message="Cancelled")
+            return {"status": "cancelled"}
         update_job(job_id, status="failed", progress=100, message=str(exc))
         publish_job_event(job_id, {"id": job_id, "status": "failed", "progress": 100, "message": str(exc)})
         return {"status": "failed", "message": str(exc)}
+    except SoftTimeLimitExceeded:
+        if out_path.exists():
+            out_path.unlink(missing_ok=True)
+        msg = "This file took too long to process. Try a smaller file, or ask the admin to raise JOB_TIME_LIMIT_SECONDS."
+        update_job(job_id, status="failed", progress=100, message=msg)
+        publish_job_event(job_id, {"id": job_id, "status": "failed", "progress": 100, "message": msg})
+        return {"status": "failed", "message": msg}
     except Exception as exc:
         if out_path.exists():
             out_path.unlink(missing_ok=True)

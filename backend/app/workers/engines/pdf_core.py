@@ -1,12 +1,49 @@
+import os
+import signal
+import subprocess
+import time
 from pathlib import Path
 from typing import Callable
 import zipfile
 
 import pikepdf
 
+from app.config import settings
+
 
 class DocumentProcessingError(Exception):
     """User-facing processing error without leaking sensitive paths or filenames."""
+
+
+def run_program(
+    cmd: list[str],
+    cancel_cb: Callable[[], bool] | None = None,
+    env: dict[str, str] | None = None,
+) -> subprocess.CompletedProcess:
+    """Run an external program (LibreOffice, ffmpeg, ...); kill it when the job is cancelled or out of time."""
+    # Stop before Celery's soft limit (JOB_TIME_LIMIT_SECONDS - 15) so the user gets a clear message
+    deadline = time.monotonic() + max(5, settings.JOB_TIME_LIMIT_SECONDS - 20)
+    proc = subprocess.Popen(
+        cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True
+    )
+    while True:
+        try:
+            out, err = proc.communicate(timeout=0.5)
+            return subprocess.CompletedProcess(cmd, proc.returncode, out, err)
+        except subprocess.TimeoutExpired:
+            cancelled = bool(cancel_cb and cancel_cb())
+            if cancelled or time.monotonic() > deadline:
+                # LibreOffice starts child processes, so stop the whole group
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                proc.communicate()
+                if cancelled:
+                    raise DocumentProcessingError("Job was cancelled.")
+                raise DocumentProcessingError(
+                    "This file took too long to process. Try a smaller file, or ask the admin to raise JOB_TIME_LIMIT_SECONDS."
+                )
 
 
 def open_pdf_safe(path: Path, password: str | None = None) -> pikepdf.Pdf:

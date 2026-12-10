@@ -24,6 +24,9 @@ RUN useradd --create-home --uid 10001 appuser
 WORKDIR /app
 COPY backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+# Whisper speech model for Audio to Text (~470 MB, downloaded once at build time)
+RUN python -c "from faster_whisper import download_model; download_model('small', output_dir='/app/models/whisper-small')" \
+    && test -f /app/models/whisper-small/model.bin
 
 COPY backend/app/ ./app/
 COPY backend/tests/ ./tests/

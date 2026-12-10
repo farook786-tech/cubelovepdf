@@ -345,7 +345,7 @@ export const TOOLS: ToolDef[] = [
   { id: "mp3_to_flac", name: "MP3 to FLAC", description: "Convert MP3 audio to FLAC.", category: "Media & Archive", accept: ".mp3", multiple: false, minFiles: 1, icon: FileOutput, serverOnly: true },
   { id: "flac_to_mp3", name: "FLAC to MP3", description: "Convert lossless FLAC audio to MP3.", category: "Media & Archive", accept: ".flac", multiple: false, minFiles: 1, icon: FileOutput, serverOnly: true },
   { id: "m4a_to_mp3", name: "M4A to MP3", description: "Convert M4A audio to MP3.", category: "Media & Archive", accept: ".m4a", multiple: false, minFiles: 1, icon: FileOutput, serverOnly: true },
-  { id: "audio_to_text", name: "Audio to Text", description: "Transcribe speech to text offline (requires Vosk model).", category: "Media & Archive", accept: ".mp3,.wav,.m4a,.flac", multiple: false, minFiles: 1, icon: ScanText, serverOnly: true },
+  { id: "audio_to_text", name: "Audio to Text", description: "Transcribe speech to text offline (English, Tamil and more).", category: "Media & Archive", accept: ".mp3,.wav,.m4a,.flac", multiple: false, minFiles: 1, icon: ScanText, serverOnly: true },
 ];
 
 export const TOOL_CATEGORIES: ToolCategory[] = [

@@ -1,6 +1,6 @@
 # cubelovepdf Docker Bundle
 
-All Docker configuration files needed to build and run the full `cubelovepdf` stack (90 tools, live SSE progress via Valkey, ClamAV virus scan, LibreOffice, Tesseract `eng`+`tam`, FFmpeg, and bundled Real-ESRGAN ONNX models) live in this `docker/` folder.
+All Docker configuration files needed to build and run the full `cubelovepdf` stack (89 tools, live SSE progress via Valkey, ClamAV virus scan, LibreOffice, Tesseract `eng`+`tam`, FFmpeg, and bundled Real-ESRGAN ONNX models) live in this `docker/` folder.
 
 ## Quick Start (Run inside `docker/`)
 

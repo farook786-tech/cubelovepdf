@@ -115,6 +115,28 @@ def _ocr_tables_from_scanned_pdf(input_path: Path) -> list[list[list[str]]]:
     return tables
 
 
+def _borderless_tables(input_path: Path) -> list[list[list[str]]]:
+    found: list[list[list[str]]] = []
+    strategy = {"vertical_strategy": "text", "horizontal_strategy": "text", "min_words_vertical": 3}
+    with pdfplumber.open(input_path) as pdf:
+        for page in pdf.pages:
+            words = page.extract_words()
+            for t in page.find_tables(strategy):
+                # In a real table columns are separated by empty space; in a paragraph an edge cuts through words
+                x0, top, x1, bottom = t.bbox
+                edges = sorted({round(c[0], 1) for c in t.cells if c[0] > x0 + 1})
+                inside = [w for w in words if w["top"] >= top - 1 and w["bottom"] <= bottom + 1]
+                if any(w["x0"] < e - 1 and w["x1"] > e + 1 for e in edges for w in inside):
+                    continue
+                rows = [[str(c).strip() if c else "" for c in row] for row in t.extract()]
+                rows = [r for r in rows if sum(1 for c in r if c) >= 2]
+                # At least 3 rows, and 2 columns filled in most rows
+                cols = [i for i in range(max((len(r) for r in rows), default=0)) if sum(1 for r in rows if i < len(r) and r[i]) >= len(rows) * 0.6]
+                if len(rows) >= 3 and len(cols) >= 2:
+                    found.append(rows)
+    return found
+
+
 def pdf_to_excel(
     input_path: Path,
     output_path: Path,
@@ -146,6 +168,16 @@ def pdf_to_excel(
     except Exception:
         raise DocumentProcessingError("Could not read PDF (it may be encrypted or damaged).")
 
+    used_text_layout = False
+    if sheet_count == 0 and has_any_text:
+        # No ruled tables: look for columns lined up by text position
+        for tbl in _borderless_tables(input_path):
+            sheet_count += 1
+            ws = wb.create_sheet(title=f"Table_{sheet_count}")
+            for row in tbl:
+                ws.append(row)
+        used_text_layout = sheet_count > 0
+
     if sheet_count == 0 and not has_any_text:
         if progress_cb:
             progress_cb(80, "Scanned PDF detected; running OCR table fallback")
@@ -165,6 +197,8 @@ def pdf_to_excel(
     wb.close()
 
     meta: dict = {"sheets": sheet_count, "used_ocr": used_ocr}
+    if used_text_layout:
+        meta["warning"] = "These tables have no border lines, so columns were found by text position. Please check the result."
     if used_ocr:
         meta["warning"] = "Scanned PDF detected: tables were extracted using OCR and results need checking."
     return meta

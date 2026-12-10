@@ -42,7 +42,8 @@ pillow-heif==0.22.0
 svglib==1.5.1
 odfpy==1.4.1
 imageio-ffmpeg==0.6.0
-vosk==0.3.45
+faster-whisper==1.2.1
+ctranslate2==4.9.2
 
 # Testing
 pytest==8.3.4

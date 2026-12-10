@@ -4,7 +4,6 @@ import html
 import io
 import json
 import shutil
-import subprocess
 import tempfile
 import wave
 import xml.etree.ElementTree as ET
@@ -28,7 +27,7 @@ from odf.table import Table as OdfTable, TableCell as OdfCell, TableRow as OdfRo
 from odf.text import P as OdfP
 from PIL import Image, ImageOps
 from pptx import Presentation
-from pptx.util import Inches
+from pptx.util import Emu
 from reportlab.graphics import renderPDF
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -39,7 +38,7 @@ from svglib.svglib import svg2rlg
 
 from app.config import settings
 from app.workers.engines.office import convert_libreoffice
-from app.workers.engines.pdf_core import DocumentProcessingError
+from app.workers.engines.pdf_core import DocumentProcessingError, run_program
 
 pillow_heif.register_heif_opener()
 
@@ -156,24 +155,33 @@ def _pdf_to_text_family(input_path: Path, output_path: Path, kind: str) -> dict[
     return {"pages": len(pages_txt)}
 
 
-def _pdf_to_pptx(input_path: Path, output_path: Path) -> dict[str, Any]:
+def _pdf_to_pptx(input_path: Path, output_path: Path, cancel_cb: Callable[[], bool] | None = None) -> dict[str, Any]:
+    # LibreOffice's PDF import keeps text as editable text boxes (and pictures as pictures)
+    try:
+        convert_libreoffice(input_path, output_path, "pptx", cancel_cb=cancel_cb, import_filter="impress_pdf_import")
+        return {"slides": len(Presentation(str(output_path)).slides), "editable": True}
+    except DocumentProcessingError as exc:
+        if "cancelled" in str(exc) or "too long" in str(exc):
+            raise
+    # Fallback: one picture per page, slide sized to the page
     try:
         doc = pdfium.PdfDocument(str(input_path))
     except Exception:
         raise DocumentProcessingError("Could not open PDF for PowerPoint conversion.")
     try:
         prs = Presentation()
-        prs.slide_width = Inches(13.333)
-        prs.slide_height = Inches(7.5)
+        w_pt, h_pt = doc[0].get_size()
+        prs.slide_width = Emu(int(w_pt * 12700))
+        prs.slide_height = Emu(int(h_pt * 12700))
         blank = prs.slide_layouts[6]
         for idx in range(len(doc)):
             slide = prs.slides.add_slide(blank)
             buf = io.BytesIO()
             doc[idx].render(scale=2.0).to_pil().save(buf, format="PNG")
             buf.seek(0)
-            slide.shapes.add_picture(buf, Inches(0), Inches(0), width=prs.slide_width, height=prs.slide_height)
+            slide.shapes.add_picture(buf, 0, 0, width=prs.slide_width, height=prs.slide_height)
         prs.save(str(output_path))
-        return {"slides": len(doc)}
+        return {"slides": len(doc), "editable": False}
     finally:
         doc.close()
 
@@ -245,7 +253,7 @@ def run_nexua_conversion(
         return final, ".html", "text/html", "converted.html", meta
     if tool == "pdf_to_pptx":
         final = output_path.with_suffix(".pptx")
-        meta = _pdf_to_pptx(input_path, final)
+        meta = _pdf_to_pptx(input_path, final, cancel_cb=cancel_cb)
         return final, ".pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation", "slides.pptx", meta
 
     # 3. Document conversions
@@ -510,7 +518,7 @@ def run_nexua_conversion(
         ext, mime = lo_map[tool]
         final = output_path.with_suffix(ext)
         try:
-            meta = convert_libreoffice(input_path, final, ext)
+            meta = convert_libreoffice(input_path, final, ext, cancel_cb=cancel_cb)
             return final, ext, mime, f"converted{ext}", meta
         except DocumentProcessingError:
             if tool == "odt_to_docx":
@@ -536,7 +544,7 @@ def run_nexua_conversion(
     if tool in ("pptx_to_jpg", "pptx_to_png"):
         with tempfile.TemporaryDirectory(prefix="clpdf_pptx_") as tmp:
             tmp_pdf = Path(tmp) / "slides.pdf"
-            convert_libreoffice(input_path, tmp_pdf, "pdf")
+            convert_libreoffice(input_path, tmp_pdf, "pdf", cancel_cb=cancel_cb)
             if tool == "pptx_to_png":
                 return _pdf_to_png(tmp_pdf, output_path, cancel_cb=cancel_cb)
             from app.workers.engines.convert import pdf_to_jpg
@@ -606,7 +614,7 @@ def run_nexua_conversion(
                 cmd = [extractor, "x", "-y", str(input_path), str(tmp_dir)]
             else:
                 cmd = [extractor, "-xf", str(input_path), "-C", str(tmp_dir)]
-            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+            proc = run_program(cmd, cancel_cb=cancel_cb)
             if proc.returncode != 0:
                 raise DocumentProcessingError("Could not extract RAR archive.")
             final = output_path.with_suffix(".zip")
@@ -617,7 +625,7 @@ def run_nexua_conversion(
                         zf.write(fp, arcname=fp.relative_to(tmp_dir))
             return final, ".zip", "application/zip", "archive.zip", {}
 
-    # 10. Video & Audio conversions (via imageio-ffmpeg / vosk)
+    # 10. Video & Audio conversions (via imageio-ffmpeg / faster-whisper)
     media_specs = {
         "mp4_to_mov": (".mov", "video/quicktime", ["-c:v", "copy", "-c:a", "copy"]),
         "mov_to_mp4": (".mp4", "video/mp4", ["-c:v", "libx264", "-preset", "fast", "-c:a", "aac"]),
@@ -637,41 +645,36 @@ def run_nexua_conversion(
         ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
         final = output_path.with_suffix(ext)
         cmd = [ffmpeg_exe, "-y", "-i", str(input_path), *ff_args, str(final)]
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=240)
+        proc = run_program(cmd, cancel_cb=cancel_cb)
         if proc.returncode != 0 or not final.exists():
             raise DocumentProcessingError("Media conversion failed; the file may be unsupported or damaged.")
         return final, ext, mime, f"converted{ext}", {}
 
     if tool == "audio_to_text":
-        vosk_dir = settings.MODELS_DIR / "vosk-model"
-        if not vosk_dir.exists():
-            raise DocumentProcessingError(f"Offline Vosk speech model not found in {vosk_dir}.")
-        from vosk import KaldiRecognizer, Model
+        model_dir = settings.MODELS_DIR / "whisper-small"
+        if not (model_dir / "model.bin").exists():
+            raise DocumentProcessingError("Speech model is missing on this server (models/whisper-small).")
+        import numpy as np
+        from faster_whisper import WhisperModel
 
-        ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
-        with tempfile.TemporaryDirectory(prefix="clpdf_vosk_") as tmp:
+        language = {"en": "en", "ta": "ta"}.get(str(options.get("language", "auto")))
+        with tempfile.TemporaryDirectory(prefix="clpdf_stt_") as tmp:
             wav_path = Path(tmp) / "audio16k.wav"
-            cmd = [ffmpeg_exe, "-y", "-i", str(input_path), "-ac", "1", "-ar", "16000", "-f", "wav", str(wav_path)]
-            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
-            if proc.returncode != 0:
+            cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-i", str(input_path), "-ac", "1", "-ar", "16000", "-f", "wav", str(wav_path)]
+            if run_program(cmd, cancel_cb=cancel_cb).returncode != 0:
                 raise DocumentProcessingError("Could not decode audio stream.")
-            model = Model(str(vosk_dir))
-            rec = KaldiRecognizer(model, 16000)
-            transcript: list[str] = []
             with wave.open(str(wav_path), "rb") as wf:
-                while True:
-                    data = wf.readframes(4000)
-                    if not data:
-                        break
-                    if rec.AcceptWaveform(data):
-                        part = json.loads(rec.Result()).get("text", "")
-                        if part:
-                            transcript.append(part)
-                final_part = json.loads(rec.FinalResult()).get("text", "")
-                if final_part:
-                    transcript.append(final_part)
-            final = output_path.with_suffix(".txt")
-            final.write_text(" ".join(transcript).strip(), encoding="utf-8")
-            return final, ".txt", "text/plain", "transcript.txt", {}
+                audio = np.frombuffer(wf.readframes(wf.getnframes()), np.int16).astype(np.float32) / 32768.0
+        # Loaded per job, not cached: 4 worker processes each holding the model would not fit the 2 GB worker limit
+        model = WhisperModel(str(model_dir), device="cpu", compute_type="int8", cpu_threads=2)
+        segments, info = model.transcribe(audio, language=language, beam_size=1, vad_filter=True)
+        lines: list[str] = []
+        for seg in segments:
+            if cancel_cb and cancel_cb():
+                raise DocumentProcessingError("Job was cancelled.")
+            lines.append(seg.text.strip())
+        final = output_path.with_suffix(".txt")
+        final.write_text("\n".join(lines).strip(), encoding="utf-8")
+        return final, ".txt", "text/plain", "transcript.txt", {"language": info.language}
 
     raise DocumentProcessingError(f"Unsupported conversion tool: {tool}")
