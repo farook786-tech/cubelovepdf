@@ -370,8 +370,8 @@ export const PdfEditorCanvas: React.FC<PdfEditorCanvasProps> = ({
               y={cropBox.y * dims.height}
               width={cropBox.width * dims.width}
               height={cropBox.height * dims.height}
-              fill="rgba(37, 99, 235, 0.1)"
-              stroke="#2563eb"
+              fill="rgba(216, 159, 3, 0.12)"
+              stroke="#d89f03"
               strokeWidth={2}
               strokeDasharray="6 4"
             />
@@ -384,7 +384,7 @@ export const PdfEditorCanvas: React.FC<PdfEditorCanvasProps> = ({
               width={Math.abs(dragCurrent[0] - dragStart[0]) * dims.width}
               height={Math.abs(dragCurrent[1] - dragStart[1]) * dims.height}
               fill={mode === "redact" ? "rgba(0,0,0,0.75)" : "rgba(37,99,235,0.2)"}
-              stroke="#2563eb"
+              stroke="#d89f03"
               strokeWidth={1.5}
             />
           )}

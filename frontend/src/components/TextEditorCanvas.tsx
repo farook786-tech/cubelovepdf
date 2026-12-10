@@ -254,7 +254,7 @@ export const TextEditorCanvas: React.FC<TextEditorCanvasProps> = ({
       </div>
 
       {selectedBlock && (
-        <div className="editor-toolbar" style={{ background: "#eff6ff", borderColor: "#bfdbfe" }}>
+        <div className="editor-toolbar" style={{ background: "var(--accent-soft)", borderColor: "var(--gold-line)" }}>
           {!selectedBlock.editable ? (
             <span style={{ color: "var(--danger)", fontSize: "0.86rem" }}>
               Not editable: {selectedBlock.reason}
@@ -266,7 +266,7 @@ export const TextEditorCanvas: React.FC<TextEditorCanvasProps> = ({
                   fontSize: "0.78rem",
                   fontWeight: 600,
                   background: "#ffffff",
-                  border: "1px solid #bfdbfe",
+                  border: "1px solid var(--gold-line)",
                   color: "var(--accent)",
                   padding: "3px 8px",
                   borderRadius: 999,
@@ -428,19 +428,19 @@ export const TextEditorCanvas: React.FC<TextEditorCanvasProps> = ({
                       ? "rgba(255, 255, 255, 0.92)"
                       : isHov || isSel
                       ? b.editable
-                        ? "rgba(37, 99, 235, 0.12)"
+                        ? "rgba(216, 159, 3, 0.14)"
                         : "rgba(220, 38, 38, 0.12)"
                       : "transparent"
                   }
                   stroke={
                     isSel
-                      ? "#2563eb"
+                      ? "#d89f03"
                       : isHov
                       ? b.editable
-                        ? "#60a5fa"
+                        ? "#f0c95a"
                         : "#dc2626"
                       : ed
-                      ? "#2563eb"
+                      ? "#d89f03"
                       : "transparent"
                   }
                   strokeWidth={isSel ? 2 : 1.5}

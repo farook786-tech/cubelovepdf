@@ -47,7 +47,7 @@ export const ComparisonSlider: React.FC<ComparisonSliderProps> = ({
           overflow: "hidden",
           borderRadius: "var(--radius-md)",
           border: "1px solid var(--border-strong)",
-          background: "#f8fafc",
+          background: "var(--surface-muted)",
           userSelect: "none",
         }}
       >

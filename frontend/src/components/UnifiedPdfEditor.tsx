@@ -283,7 +283,7 @@ export const UnifiedPdfEditor: React.FC<UnifiedPdfEditorProps> = ({
       )}
 
       {pageInfo?.is_scanned && pageBlocks.length > 0 && (
-        <div className="alert" style={{ background: "#eff6ff", borderColor: "#bfdbfe", color: "#1e40af" }}>
+        <div className="alert" style={{ background: "var(--accent-soft)", borderColor: "var(--gold-line)", color: "var(--gold-ink)" }}>
           Scanned page: OCR detected {pageBlocks.length} editable text line(s). Click any line to edit, or use{" "}
           <strong>Erase / Patch</strong> for stamps and marks.
         </div>
@@ -374,7 +374,7 @@ export const UnifiedPdfEditor: React.FC<UnifiedPdfEditorProps> = ({
       </div>
 
       {selectedBlock && mode === "select_text" && (
-        <div className="editor-toolbar" style={{ background: "#eff6ff", borderColor: "#bfdbfe" }}>
+        <div className="editor-toolbar" style={{ background: "var(--accent-soft)", borderColor: "var(--gold-line)" }}>
           {!selectedBlock.editable ? (
             <span style={{ color: "var(--danger)", fontSize: "0.86rem" }}>
               Not editable: {selectedBlock.reason}
@@ -386,7 +386,7 @@ export const UnifiedPdfEditor: React.FC<UnifiedPdfEditorProps> = ({
                   fontSize: "0.78rem",
                   fontWeight: 600,
                   background: "#ffffff",
-                  border: "1px solid #bfdbfe",
+                  border: "1px solid var(--gold-line)",
                   color: "var(--accent)",
                   padding: "3px 8px",
                   borderRadius: 999,
@@ -765,11 +765,11 @@ export const UnifiedPdfEditor: React.FC<UnifiedPdfEditorProps> = ({
                       ? "rgba(255, 255, 255, 0.94)"
                       : isHov || isSel
                       ? b.editable
-                        ? "rgba(37, 99, 235, 0.12)"
+                        ? "rgba(216, 159, 3, 0.14)"
                         : "rgba(220, 38, 38, 0.12)"
                       : "transparent"
                   }
-                  stroke={isSel ? "#2563eb" : isHov ? (b.editable ? "#60a5fa" : "#dc2626") : ed ? "#2563eb" : "transparent"}
+                  stroke={isSel ? "#d89f03" : isHov ? (b.editable ? "#f0c95a" : "#dc2626") : ed ? "#d89f03" : "transparent"}
                   strokeWidth={isSel ? 2 : 1.5}
                   strokeDasharray={b.editable ? undefined : "4 3"}
                 />

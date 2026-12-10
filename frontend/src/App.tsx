@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, CheckCircle2, Clock, Download, FileText, Search, ShieldCheck, Sparkles, X } from "lucide-react";
+import { ArrowRight, Box, CheckCircle2, ChevronRight, Clock, Download, Home, Menu, Search, X } from "lucide-react";
 import {
   IS_STATIC_MODE,
   cancelJob,
@@ -19,23 +19,8 @@ import { ComparisonSlider } from "./components/ComparisonSlider";
 import { PdfPreview } from "./components/PdfPreview";
 import { RecentWork } from "./components/RecentWork";
 import { ToolOptionsFields, ToolWorkspacePreview } from "./components/ToolOptions";
-import { TOOL_CATEGORIES, TOOLS, type ToolCategory, type ToolDef } from "./tools/registry";
-
-const HeroIllustration = () => (
-  <svg width="240" height="150" viewBox="0 0 240 150" fill="none" aria-hidden="true">
-    <rect x="28" y="24" width="96" height="114" rx="12" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="2" />
-    <rect x="44" y="42" width="44" height="8" rx="4" fill="#DBEAFE" />
-    <rect x="44" y="58" width="64" height="6" rx="3" fill="#E2E8F0" />
-    <rect x="44" y="70" width="56" height="6" rx="3" fill="#E2E8F0" />
-    <rect x="44" y="88" width="64" height="32" rx="6" fill="#F1F5F9" />
-    <rect x="116" y="14" width="96" height="114" rx="12" fill="#FFFFFF" stroke="#2563EB" strokeWidth="2" />
-    <rect x="132" y="34" width="48" height="10" rx="5" fill="#2563EB" />
-    <rect x="132" y="54" width="64" height="6" rx="3" fill="#CBD5E1" />
-    <rect x="132" y="66" width="52" height="6" rx="3" fill="#CBD5E1" />
-    <circle cx="182" cy="100" r="16" fill="#EFF6FF" stroke="#2563EB" strokeWidth="2" />
-    <path d="M175 100L180 105L190 95" stroke="#2563EB" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-);
+import { UniversalDrop } from "./components/UniversalDrop";
+import { CATEGORY_INFO, TOOL_CATEGORIES, TOOLS, type ToolCategory, type ToolDef } from "./tools/registry";
 
 export function App() {
   const [session, setSession] = useState<SessionInfo>({ max_file_size_mb: 100, retention_days: 5 });
@@ -51,6 +36,9 @@ export function App() {
   const [recent, setRecent] = useState<JobRecord[]>([]);
   const [stayHere, setStayHere] = useState(false);
   const [downloadStarted, setDownloadStarted] = useState(false);
+  const [expanded, setExpanded] = useState<ToolCategory | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   const resetTimerRef = useRef<number | null>(null);
   const unsubRef = useRef<(() => void) | null>(null);
@@ -120,14 +108,14 @@ export function App() {
   }, [search, activeCategory]);
 
   const categoryCounts = useMemo(() => {
-    const counts: Record<string, number> = { All: TOOLS.length };
+    const counts: Record<string, number> = {};
     for (const cat of TOOL_CATEGORIES) counts[cat] = 0;
     for (const t of TOOLS) counts[t.category] = (counts[t.category] || 0) + 1;
     return counts;
   }, []);
 
-  const handleFilesSelected = async (list: FileList) => {
-    if (!activeTool) return;
+  const handleFilesSelected = async (list: FileList | File[], tool: ToolDef | null = activeTool) => {
+    if (!tool) return;
     setError("");
     setUploading(true);
     setUploadProgress(0);
@@ -139,7 +127,7 @@ export function App() {
         uploaded.push(res);
         setUploadProgress(Math.round(((i + 1) / incoming.length) * 100));
       }
-      setFiles((prev) => (activeTool.multiple ? [...prev, ...uploaded] : uploaded.slice(-1)));
+      setFiles((prev) => (tool.multiple ? [...prev, ...uploaded] : uploaded.slice(-1)));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload failed");
     } finally {
@@ -194,6 +182,84 @@ export function App() {
     }
   };
 
+  const goHome = () => {
+    resetToolWorkspace();
+    setActiveTool(null);
+    setSearch("");
+    setActiveCategory("All");
+    setMenuOpen(false);
+  };
+
+  const openCategory = (cat: ToolCategory) => {
+    resetToolWorkspace();
+    setActiveTool(null);
+    setSearch("");
+    setActiveCategory(cat);
+    setMenuOpen(false);
+  };
+
+  const openTool = (tool: ToolDef, dropped?: File[]) => {
+    if (IS_STATIC_MODE && tool.serverOnly) return;
+    resetToolWorkspace();
+    setSearch("");
+    setActiveCategory(tool.category);
+    setActiveTool(tool);
+    setMenuOpen(false);
+    if (dropped?.length) void handleFilesSelected(dropped, tool);
+  };
+
+  // Ctrl+K (Cmd+K on Mac) jumps to search; Esc closes the mobile menu
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setMenuOpen(true);
+        searchRef.current?.focus();
+        searchRef.current?.select();
+      } else if (e.key === "Escape") {
+        setMenuOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const query = search.trim();
+  const view = query ? "search" : activeTool ? "tool" : activeCategory === "All" ? "home" : "category";
+  const currentCat = activeCategory === "All" ? null : activeCategory;
+
+  // The category name only helps in search results; elsewhere cards are already grouped by category
+  const toolCard = (tool: ToolDef, showCategory = false) => {
+    const Icon = tool.icon;
+    const disabledInStatic = IS_STATIC_MODE && tool.serverOnly;
+    return (
+      <button
+        key={tool.id}
+        type="button"
+        className="tool-card"
+        disabled={disabledInStatic}
+        style={disabledInStatic ? { opacity: 0.55, cursor: "not-allowed" } : undefined}
+        onClick={() => openTool(tool)}
+      >
+        <div className="tool-card-top">
+          <span className="tool-card-icon" aria-hidden="true">
+            <Icon size={18} />
+          </span>
+          <span className="tool-card-name">{tool.name}</span>
+        </div>
+        <span className="tool-card-desc">{tool.description}</span>
+        <span className="tool-card-foot">
+          <span>{disabledInStatic ? "Needs the server" : showCategory ? tool.category : ""}</span>
+          {!disabledInStatic && (
+            <span className="open">
+              Open <ArrowRight size={15} aria-hidden="true" />
+            </span>
+          )}
+        </span>
+      </button>
+    );
+  };
+
   const isWideEditor =
     activeTool?.id === "edit" ||
     activeTool?.id === "edit_text" ||
@@ -203,177 +269,254 @@ export function App() {
   const stepDone = job?.status === "done";
 
   return (
-    <div className="app-shell">
-      <header className="topbar">
-        <button
-          type="button"
-          className="brand"
-          onClick={() => {
-            resetToolWorkspace();
-            setActiveTool(null);
-          }}
-        >
+    <div className="layout">
+      {menuOpen && <div className="scrim" onClick={() => setMenuOpen(false)} aria-hidden="true" />}
+      <aside className={`sidebar ${menuOpen ? "open" : ""}`} aria-label="Navigation">
+        <button type="button" className="brand" onClick={goHome}>
           <span className="brand-mark" aria-hidden="true">
-            <FileText size={19} />
+            <Box size={19} strokeWidth={2.4} />
           </span>
           <span className="brand-title">Cube tools</span>
-          <span className="brand-pill">{IS_STATIC_MODE ? "Browser-Only" : "Self-Hosted"}</span>
         </button>
 
-        <div className="topbar-meta">
-          <span>
-            {IS_STATIC_MODE
-              ? "Processed locally in your browser · No files uploaded"
-              : `Processed on our company server · Auto-deleted in ${session.retention_days} days`}
-          </span>
-          {activeTool && (
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => {
-                resetToolWorkspace();
-                setActiveTool(null);
-              }}
-            >
-              <ArrowLeft size={15} aria-hidden="true" /> All tools
+        <label className="side-search">
+          <Search size={16} aria-hidden="true" color="var(--muted)" />
+          <input
+            ref={searchRef}
+            type="text"
+            aria-label="Search tools"
+            placeholder="Search tools"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {search ? (
+            <button type="button" className="search-clear" aria-label="Clear search" onClick={() => setSearch("")}>
+              <X size={15} />
             </button>
+          ) : (
+            <span className="kbd" aria-hidden="true">
+              Ctrl K
+            </span>
           )}
-        </div>
-      </header>
+        </label>
 
-      {!activeTool ? (
-        <main>
-          <section className="hero-banner">
-            <div>
-              <h1 className="home-headline">Fast, private document tools on your server</h1>
-              <p className="home-sub">
-                Merge, split, compress, convert, OCR, edit, and redact PDFs and office files without
-                accounts or external uploads.
-              </p>
-              <div className="hero-pills">
-                <span className="hero-pill">
-                  <Sparkles size={14} color="var(--accent)" aria-hidden="true" /> 90 Document, Media &amp; Data Tools
-                </span>
-                <span className="hero-pill">
-                  <ShieldCheck size={14} color="var(--accent)" aria-hidden="true" /> Isolated Browser Sessions
-                </span>
-                <span className="hero-pill">
-                  <Clock size={14} color="var(--accent)" aria-hidden="true" /> {session.retention_days}-Day Auto Cleanup
-                </span>
-              </div>
-            </div>
-            <div className="hero-art">
-              <HeroIllustration />
-            </div>
-          </section>
+        <button type="button" className={`side-item ${view === "home" ? "active" : ""}`} onClick={goHome}>
+          <Home size={17} aria-hidden="true" />
+          <span className="label">Home</span>
+        </button>
+        <button
+          type="button"
+          className="side-item"
+          onClick={() => {
+            setMenuOpen(false);
+            document.getElementById("recent")?.scrollIntoView({ behavior: "smooth" });
+          }}
+        >
+          <Clock size={17} aria-hidden="true" />
+          <span className="label">Recent work</span>
+          {recent.length > 0 && <span className="side-count">{recent.length}</span>}
+        </button>
 
-          <div className="home-layout">
-            <aside className="category-sidebar" role="tablist" aria-label="Tool categories">
-              <div className="sidebar-title">Categories</div>
-              {(["All", ...TOOL_CATEGORIES] as const).map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  role="tab"
-                  aria-selected={!search.trim() && activeCategory === cat}
-                  className={`sidebar-btn ${!search.trim() && activeCategory === cat ? "active" : ""}`}
-                  onClick={() => {
-                    setSearch("");
-                    setActiveCategory(cat);
-                  }}
-                >
-                  <span>{cat}</span>
-                  <span className="sidebar-count">{categoryCounts[cat] ?? 0}</span>
-                </button>
-              ))}
-            </aside>
-
-            <div className="home-main">
-              <div className="home-controls">
-                <div className="search-box">
-                  <Search size={17} className="search-icon" aria-hidden="true" />
-                  <input
-                    type="text"
-                    className="search-input"
-                    aria-label="Search tools"
-                    placeholder="Search tools (e.g. merge, compress, OCR, edit)..."
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                  />
-                  {search && (
-                    <button
-                      type="button"
-                      className="search-clear"
-                      aria-label="Clear search"
-                      onClick={() => setSearch("")}
-                    >
-                      <X size={15} />
-                    </button>
-                  )}
-                </div>
-                <span className="results-count">
-                  Showing {filteredTools.length} {filteredTools.length === 1 ? "tool" : "tools"}
-                </span>
-              </div>
-
-              {filteredTools.length === 0 ? (
-                <div className="empty-state">
-                  <p style={{ margin: "0 0 10px" }}>No tools match "{search}".</p>
+        <div className="side-label">Tools</div>
+        <nav aria-label="Tool categories">
+          {TOOL_CATEGORIES.map((cat) => {
+            const Icon = CATEGORY_INFO[cat].icon;
+            const catTools = TOOLS.filter((t) => t.category === cat);
+            const open = expanded === cat;
+            return (
+              <div key={cat}>
+                <div className="side-row">
                   <button
                     type="button"
-                    className="btn btn-sm"
-                    onClick={() => {
-                      setSearch("");
-                      setActiveCategory("All");
-                    }}
+                    className={`side-item ${view === "category" && currentCat === cat ? "active" : ""}`}
+                    aria-current={view === "category" && currentCat === cat ? "page" : undefined}
+                    onClick={() => openCategory(cat)}
                   >
-                    Show all tools
+                    <span className="cat-icon" aria-hidden="true">
+                      <Icon size={15} />
+                    </span>
+                    <span className="label">{cat}</span>
+                    <span className="side-count">{categoryCounts[cat] ?? 0}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`side-toggle ${open ? "open" : ""}`}
+                    aria-label={`Show ${cat} tools`}
+                    aria-expanded={open}
+                    onClick={() => setExpanded(open ? null : cat)}
+                  >
+                    <ChevronRight size={16} />
                   </button>
                 </div>
-              ) : (
-                <div className="tool-grid">
-                  {filteredTools.map((tool) => {
-                    const Icon = tool.icon;
-                    const disabledInStatic = IS_STATIC_MODE && tool.serverOnly;
-                    return (
-                      <button
-                        key={tool.id}
-                        type="button"
-                        className="tool-card"
-                        disabled={disabledInStatic}
-                        style={disabledInStatic ? { opacity: 0.55, cursor: "not-allowed" } : undefined}
-                        onClick={() => {
-                          if (disabledInStatic) return;
-                          resetToolWorkspace();
-                          setActiveTool(tool);
-                        }}
-                      >
-                        <div className="tool-card-top">
-                          <span className="tool-card-icon" aria-hidden="true">
-                            <Icon size={21} />
-                          </span>
-                          <span className="tool-card-cat">
-                            {disabledInStatic ? "Server Only" : tool.category.split(" ")[0]}
-                          </span>
-                        </div>
-                        <span className="tool-card-name">{tool.name}</span>
-                        <span className="tool-card-desc">{tool.description}</span>
+                {open && (
+                  <div className="side-sub">
+                    {catTools.slice(0, 5).map((t) => (
+                      <button key={t.id} type="button" onClick={() => openTool(t)} disabled={IS_STATIC_MODE && t.serverOnly}>
+                        {t.name}
                       </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+                    ))}
+                    <button type="button" className="all" onClick={() => openCategory(cat)}>
+                      All {catTools.length} →
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </nav>
+
+        <p className="side-foot">
+          {IS_STATIC_MODE
+            ? "Processed locally in your browser. No files are uploaded."
+            : `Processed on our company server. Files are deleted after ${session.retention_days} days.`}
+        </p>
+      </aside>
+
+      <div className="main">
+        <header className="topbar">
+          <button type="button" className="btn btn-sm menu-btn" aria-label="Open menu" onClick={() => setMenuOpen(true)}>
+            <Menu size={17} />
+          </button>
+          <nav className="crumbs" aria-label="You are here">
+            {view === "home" ? (
+              <span>Home</span>
+            ) : (
+              <button type="button" onClick={goHome}>
+                <Home size={15} aria-hidden="true" /> Home
+              </button>
+            )}
+            {view === "search" && (
+              <>
+                <span className="sep">/</span>
+                <span className="here">Search</span>
+              </>
+            )}
+            {(view === "category" || view === "tool") && currentCat && (
+              <>
+                <span className="sep">/</span>
+                {view === "tool" ? (
+                  <button type="button" onClick={() => openCategory(currentCat)}>
+                    {currentCat}
+                  </button>
+                ) : (
+                  <span className="here">{currentCat}</span>
+                )}
+              </>
+            )}
+            {view === "tool" && activeTool && (
+              <>
+                <span className="sep">/</span>
+                <span className="here">{activeTool.name}</span>
+              </>
+            )}
+          </nav>
+          <span className="status-pill">
+            <span className="dot" aria-hidden="true" />
+            {IS_STATIC_MODE ? "In your browser" : "Company server"}
+            <span className="long">· deleted after {session.retention_days} days</span>
+          </span>
+        </header>
+
+        {view === "home" && (
+          <div className="content" key="home">
+            <section className="home-hero">
+              <div>
+                <span className="eyebrow">
+                  <Box size={15} aria-hidden="true" /> CUBE team tools
+                </span>
+                <h1 className="home-title">
+                  Cube tools.
+                  <br />
+                  <mark>{TOOLS.length} tools,</mark>
+                  <br />
+                  one place.
+                </h1>
+                <p className="home-sub">
+                  PDF, Word, Excel, PowerPoint, images, video and audio.{" "}
+                  <strong>
+                    {IS_STATIC_MODE ? "Your files never leave this computer." : "Your files stay on our company server"}
+                  </strong>
+                  {IS_STATIC_MODE ? "" : ` and are deleted after ${session.retention_days} days.`}
+                </p>
+                <p className="home-note">No sign-up. Pick a tool below, or drop a file in the box.</p>
+              </div>
+              <UniversalDrop onPick={openTool} />
+            </section>
+
+            {TOOL_CATEGORIES.map((cat) => {
+              const Icon = CATEGORY_INFO[cat].icon;
+              return (
+                <section key={cat} aria-label={cat}>
+                  <div className="section-head">
+                    <h2>
+                      <span className="cat-icon" aria-hidden="true">
+                        <Icon size={15} />
+                      </span>
+                      {cat}
+                    </h2>
+                    <span className="count">{categoryCounts[cat]} tools</span>
+                  </div>
+                  <div className="tool-grid">{TOOLS.filter((t) => t.category === cat).map((t) => toolCard(t))}</div>
+                </section>
+              );
+            })}
           </div>
-        </main>
-      ) : (
-        <main>
-          <div className="tool-header">
+        )}
+
+        {view === "category" && currentCat && (
+          <div className="content" key={`cat-${currentCat}`}>
+            <section className="cat-hero">
+              <span className="eyebrow">Category</span>
+              <h1>{currentCat}</h1>
+              <p>{CATEGORY_INFO[currentCat].blurb}</p>
+              <span className="count-pill">{categoryCounts[currentCat]} tools</span>
+              <span className="art" aria-hidden="true">
+                {(() => {
+                  const Art = CATEGORY_INFO[currentCat].icon;
+                  return <Art size={190} strokeWidth={1.4} />;
+                })()}
+              </span>
+            </section>
+            <div className="section-head">
+              <h2>All {currentCat} tools</h2>
+            </div>
+            <div className="tool-grid">{filteredTools.map((t) => toolCard(t))}</div>
+          </div>
+        )}
+
+        {view === "search" && (
+          <div className="content" key="search">
+            <div className="section-head" style={{ marginTop: 0 }}>
+              <h2>Results for "{query}"</h2>
+              <span className="count">
+                {filteredTools.length} {filteredTools.length === 1 ? "tool" : "tools"}
+              </span>
+            </div>
+            {filteredTools.length === 0 ? (
+              <div className="empty-state">
+                <p style={{ margin: "0 0 10px" }}>No tools match "{query}".</p>
+                <button type="button" className="btn btn-sm" onClick={goHome}>
+                  Show all tools
+                </button>
+              </div>
+            ) : (
+              <div className="tool-grid">{filteredTools.map((t) => toolCard(t, true))}</div>
+            )}
+          </div>
+        )}
+
+        {view === "tool" && activeTool && (
+          <div className="content" key={`tool-${activeTool.id}`}>
+          <div className="tool-title">
+            <span className="tool-card-icon" aria-hidden="true">
+              {(() => {
+                const Icon = activeTool.icon;
+                return <Icon size={24} />;
+              })()}
+            </span>
             <div>
-              <h1 style={{ margin: "0 0 4px", fontSize: "1.5rem" }}>{activeTool.name}</h1>
-              <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: "0.94rem" }}>
-                {activeTool.description}
-              </p>
+              <h1>{activeTool.name}</h1>
+              <p>{activeTool.description}</p>
             </div>
           </div>
 
@@ -562,16 +705,19 @@ export function App() {
               )}
             </aside>
           </div>
-        </main>
-      )}
+          </div>
+        )}
 
-      <RecentWork
-        jobs={recent}
-        onDelete={async (id) => {
-          await deleteJob(id);
-          refreshRecent();
-        }}
-      />
+        <div className="content" id="recent" style={{ paddingTop: 0, animation: "none" }}>
+          <RecentWork
+            jobs={recent}
+            onDelete={async (id) => {
+              await deleteJob(id);
+              refreshRecent();
+            }}
+          />
+        </div>
+      </div>
     </div>
   );
 }
