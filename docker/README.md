@@ -1,28 +1,12 @@
-# cubelovepdf Docker Bundle
+# Cube tools — Docker folder
 
-All Docker configuration files needed to build and run the full `cubelovepdf` stack (89 tools, live SSE progress via Valkey, ClamAV virus scan, LibreOffice, Tesseract `eng`+`tam`, FFmpeg, and bundled Real-ESRGAN ONNX models) live in this `docker/` folder.
+Deploy from this folder. Full steps for **Linux and Windows**, settings and troubleshooting are in the main [README](../README.md).
 
-## Quick Start (Run inside `docker/`)
-
-```bash
-cd docker
-
-# 1. Create .env and set a strong CSRF_SECRET
-cp .env.example .env
-
-# 2. Generate self-signed TLS certs for local/LAN testing (or place your own server.crt & server.key in ./certs)
-openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
-  -keyout certs/server.key -out certs/server.crt \
-  -subj "/CN=localhost"
-
-# 3. Build and start all 6 containers (nginx, api, worker, beat, valkey, clamav)
-docker compose up --build -d
-```
-
-Open `https://localhost` in your browser.
-
-## Verify All Tools Inside the Running Stack
+Quick start (Linux):
 
 ```bash
-docker compose exec api pytest /app/tests -v
+cp .env.example .env                     # then set CSRF_SECRET to a long random value
+openssl req -x509 -nodes -days 825 -newkey rsa:2048 -keyout certs/server.key -out certs/server.crt -subj "/CN=localhost"
+docker compose up --build -d             # open https://localhost
+docker compose exec api pytest /app/tests -q
 ```

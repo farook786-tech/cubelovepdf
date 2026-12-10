@@ -1,42 +1,22 @@
-# cubelovepdf — Self-Hosted Company Server Deployment Guide
+# Cube tools — security set-up
 
-## 1. Prerequisites
-- Linux server with Docker Engine & Docker Compose v2 (`docker compose`)
-- TLS certificate (`server.crt` and `server.key`) in `nginx/certs/`
+Step-by-step install for Linux and Windows is in [README.md](README.md). This page explains how the stack is protected.
 
-For an internal self-signed TLS certificate:
-```bash
-mkdir -p nginx/certs
-openssl req -x509 -nodes -days 825 -newkey rsa:2048 \
-  -keyout nginx/certs/server.key \
-  -out nginx/certs/server.crt \
-  -subj "/CN=cubelovepdf.internal"
-```
+## Network
+- Only `nginx` is published (ports `80` → redirect, `443` → HTTPS). It serves the website and forwards `/api/` to `api`.
+- `api`, `worker`, `beat` and `valkey` sit on the `internal` Docker network, which has **no internet access**.
+- `clamav` is also on the `updates` network so it can download new virus definitions (freshclam, several times a day). Nothing else can reach the internet.
+- Fonts, icons and pdf.js are bundled into the site: no outside CDNs.
+- The speech model and Python packages are downloaded once at build time.
 
-## 2. Configuration
-Copy `.env.example` to `.env` and set a strong `CSRF_SECRET`:
-```bash
-cp .env.example .env
-# Edit .env: set CSRF_SECRET, MAX_FILE_SIZE_MB=100, COOKIE_SECURE=true, CLAMAV_ENABLED=true
-```
+## Containers
+- `api`, `worker` and `beat` run as non-root user `appuser` (uid 10001) with `cap_drop: [ALL]` and `no-new-privileges`.
+- Limits: `api` 1 CPU / 1 GB; `worker` 2 CPUs / 2 GB / 128 processes, with `init: true` so finished LibreOffice helpers are cleaned up.
+- Each job may run for `JOB_TIME_LIMIT_SECONDS` (default 300). LibreOffice / ffmpeg are stopped at that limit, or straight away when the user presses Cancel.
 
-## 3. Build & Run (Offline-Ready After Build)
-1. Build images while connected to your package mirror/internet:
-   ```bash
-   docker compose build
-   ```
-2. Start the entire stack with one command:
-   ```bash
-   docker compose up -d
-   ```
-3. **Zero Internet at Runtime**:
-   - The `api`, `worker`, `beat`, `valkey`, and `clamav` services run on the `internal: true` Docker network, which blocks all outbound internet access.
-   - Only `nginx` sits on `edge` (ports `80`/`443`).
-   - All frontend assets (`pdf.js`, icons, CSS) are bundled into the Nginx image with zero external CDNs or fonts.
-
-## 4. Security Architecture
-- **Non-root workers**: `api`, `worker`, and `beat` run as `uid 10001` (`appuser`) with `cap_drop: [ALL]` and `no-new-privileges:true`.
-- **Resource limits**: Worker container is capped at 2 CPUs, 2 GB RAM, 128 PIDs, and 300s task time limit.
-- **5-day auto-cleanup**: Celery Beat runs `cleanup_expired_files` every hour at minute `:00` to delete expired files and SQLite job rows.
-- **Password privacy**: Protect/Unlock passwords are encrypted ephemerally in Valkey with a 180s TTL and deleted immediately on read (`GETDEL`). They are never written to SQLite, Celery task args, or logs.
-- **Malware scanning**: ClamAV (`clamd`) scans every uploaded file before it is accepted. (In an air-gapped network, sync ClamAV `.cvd` definitions to the `clamav` container volume periodically.)
+## Files and privacy
+- Every upload is checked: real file type (not just the name), size limit (`MAX_FILE_SIZE_MB`), and a ClamAV virus scan.
+- Each browser session only sees its own files and jobs.
+- `beat` deletes files and job records older than `FILE_RETENTION_DAYS` (default 5) every hour.
+- Passwords for **Protect PDF** are kept only in memory (Valkey, 180 s, deleted on first read) — never in the database, task arguments or logs.
+- Rate limits count per computer: `RATE_LIMIT_UPLOADS` (30/minute) and `RATE_LIMIT_JOBS` (60/minute). nginx passes the real client address and overwrites any address the browser sends.

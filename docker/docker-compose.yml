@@ -95,6 +95,8 @@ services:
     image: clamav/clamav:stable
     networks:
       - internal
+      # Only the virus scanner may reach the internet, to download new virus definitions every few hours
+      - updates
     deploy:
       resources:
         limits:
@@ -110,3 +112,5 @@ networks:
   internal:
     driver: bridge
     internal: true
+  updates:
+    driver: bridge
